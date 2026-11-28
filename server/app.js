@@ -55,7 +55,18 @@ function createApp({ deals, vision = null, now = () => Date.now(), photoLimits =
     app.get('/llms.txt', (_req, res) => res.type('text').send([
         '# OpenVibe.Markets', '', '> Every marketplace, one search: OpenVibe Deals\' offers (each price as of its time) and the big marketplaces opened with the search filled in.', '',
         '- Search: https://openvibe.markets/search?q=<words>', '- API: GET https://openvibe.markets/api/v1/search?q=<words> → { q, deals: { ok, total, results }, elsewhere: [{ name, kind, url }] }', '',
+        '## Optional', '', '- [Full text (llms-full.txt)](https://openvibe.markets/llms-full.txt): the home page as words', '',
     ].join('\n')));
+    // The full text for language models (SEO-33): the home page as Markdown from its own render (11-28: /llms-full.txt
+    // was a 404 to agents, tools/llms-check.js).
+    app.get('/llms-full.txt', (_req, res) => {
+        const words = require('openvibe-shared/agent-layer').markdownTwin({ html: v.home({ photo: Boolean(vision && vision.ready) }), canonical: 'https://openvibe.markets/' }).replace(/^---[\s\S]*?\n---\n/, '').trim();
+        res.type('text').set('Cache-Control', 'public, max-age=3600').send(seo.llmsFull({
+            site: { name: 'OpenVibe.Markets', url: 'https://openvibe.markets' },
+            summary: 'Every marketplace, one search: OpenVibe Deals\' offers (each price as of its time) and the big marketplaces opened with the search filled in.',
+            sections: [{ title: 'OpenVibe.Markets', url: '/', body: words }],
+        }));
+    });
     app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
     app.use('/shared', require('openvibe-shared/serve').handler());
 

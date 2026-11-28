@@ -95,6 +95,11 @@ const OFFERS = [
         assert.ok(!/Disallow: \/search/.test(r.text) && /Sitemap: https:\/\/openvibe\.markets\/sitemap\.xml/.test(r.text), r.text);
         assert.match((await get('/sitemap.xml')).text, /<loc>https:\/\/openvibe\.markets\/<\/loc>/);
         assert.match((await get('/llms.txt')).text, /OpenVibe\.Markets/);
+        // llms-full.txt (11-28: a 404 to agents): the home page as words, linked from llms.txt.
+        const full = await get('/llms-full.txt');
+        assert.strictEqual(full.status, 200);
+        assert.ok(full.text.startsWith('# OpenVibe.Markets') && full.text.length > 300 && !/<(?:script|style)\b/i.test(full.text), 'words, not markup');
+        assert.match((await get('/llms.txt')).text, /\(https:\/\/openvibe\.markets\/llms-full\.txt\)/);
         assert.strictEqual((await get('/nope')).status, 404);
 
         // Deals unreachable: said plainly, the links still work.
