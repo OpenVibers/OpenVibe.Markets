@@ -39,5 +39,5 @@ Production: `/opt/openvibe.markets`, unit `openvibe-markets.service`, env `/etc/
 License: AGPL-3.0-only.
 
 <!-- versions:start -->
-- openvibe-shared: v4.345.0
+- openvibe-shared: v4.346.0
 <!-- versions:end -->
