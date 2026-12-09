@@ -42,7 +42,12 @@ function asOf(iso, now = Date.now()) {
 function page({ title, body, path = '/', description = 'Every marketplace, one search: new, used, refurbished and local, with every price shown as of its time.', robots = 'index, follow' }) {
     return shell.page({
         name: 'OpenVibe.Markets', siteName: 'OpenVibe.Markets', title, description, canonical: `${SITE}${path}`, robots,
-        navbar: { service: 'markets', apiBase: 'https://openvibe.network', links: [{ label: 'Search', href: '/' }, { label: 'Deals', href: 'https://openvibe.deals/' }] },
+        navbar: { service: 'markets', apiBase: 'https://openvibe.network',
+            // Sign in, out and the session through this site's own /auth (openvibe-sdk/sso), like Trade, Deals and Food:
+            // without loginUrl the navbar sent people to Network's /login, which came back still saying "Sign in" (12-08).
+            silentLogin: 'https://openvibe.markets/auth/login?silent=1&next={url}', sessionUrl: '/auth/me',
+            loginUrl: '/auth/login?next={path}', logoutUrl: '/auth/logout?next={path}',
+            links: [{ label: 'Search', href: '/' }, { label: 'Deals', href: 'https://openvibe.deals/' }] },
         footer: { service: 'markets', variant: 'full', mount: '#ov-footer' },
         head: `<link rel="stylesheet" href="${serve.url('kit.css')}"><link rel="stylesheet" href="${asset('markets.css')}"><script src="${asset('markets.js')}" defer></script>`,
         body: `<div id="navbar-mount"></div><main id="main" class="ovk-page mk">${body}</main>`,
