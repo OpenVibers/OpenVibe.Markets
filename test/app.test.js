@@ -125,6 +125,11 @@ const OFFERS = [
         assert.strictEqual(to.origin, 'https://openvibe.network', 'to Network');
         assert.strictEqual(to.searchParams.get('client_id'), 'markets');
         assert.strictEqual(to.searchParams.get('redirect_uri'), 'https://openvibe.markets/auth/callback', 'the callback Network has on file for markets');
+        // The navbar's Sign in goes through this site's /auth too (Codex's recheck: it still went to Network's /login).
+        const nav = await fetch(`${sb}/`).then((x) => x.text());
+        for (const k of ['"loginUrl":"/auth/login?next={path}"', '"logoutUrl":"/auth/logout?next={path}"', '"sessionUrl":"/auth/me"', '"silentLogin":"https://openvibe.markets/auth/login?silent=1&next={url}"']) {
+            assert.ok(nav.includes(k), `the navbar is told ${k}`);
+        }
         const me = await fetch(`${sb}/auth/me`);
         assert.ok([200, 401].includes(me.status), `the navbar's session answers (${me.status})`);
         signed.close();
