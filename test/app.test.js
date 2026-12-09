@@ -70,6 +70,13 @@ const OFFERS = [
         assert.doesNotMatch(r.text, /javascript:alert/, 'only https links');
         assert.match(r.text, /<a href="https:\/\/www\.ebay\.com\/sch\/i\.html\?_nkw=headphones" target="_blank" rel="noopener noreferrer">/);
         assert.strictEqual(asked.pop(), '/api/v1/search?q=headphones&limit=24');
+        // UI note #58 (12-08): the other marketplaces sat below up to 24 deals; the first four and All N are under the search,
+        // before the deals, and the deals say where they are from.
+        const jump = /<nav class="mk-jump" aria-label="Search it on other marketplaces">([\s\S]*?)<\/nav>/.exec(r.text);
+        assert.ok(jump && jump.index < r.text.indexOf('id="mk-deals-h"'), 'the marketplaces before the deals');
+        assert.match(jump[1], /<a href="https:\/\/www\.ebay\.com\/sch\/i\.html\?_nkw=headphones" target="_blank" rel="noopener noreferrer">eBay<\/a>/);
+        assert.match(jump[1], /<a class="mk-jump-all" href="#mk-else-h">All \d+<\/a>/);
+        assert.match(r.text, /<h2 id="mk-deals-h">Deals from OpenVibe Deals<\/h2>/);
         assert.match(r.text, /href="https:\/\/openvibe\.deals\/watches\?query=headphones">Alert me about new deals for “headphones”/, 'alerts are Deals\' watches');
 
         r = await get('/search?q=a%20sofa');
