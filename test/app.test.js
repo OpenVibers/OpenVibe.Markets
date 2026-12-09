@@ -109,6 +109,27 @@ const OFFERS = [
         assert.match(d, /Deals could not be reached\. The marketplaces below still work/);
         assert.match(d, /ebay\.com\/sch/);
         down.close();
+
+        // 12-08 walk: signing in at Network came back to a page still saying "Sign in": Markets had no /auth. Now it
+        // signs in like every site, through Network's `markets` client; searches stay anonymous.
+        assert.strictEqual((await get('/auth/login')).status, 404, 'no client configured: sign-in is off');
+        const { createSsoClient } = require('openvibe-sdk/sso');
+        const auth = createSsoClient({ site: 'markets', siteName: 'OpenVibe.Markets', baseUrl: 'https://openvibe.markets', clientId: 'markets', clientSecret: 'test-only-not-a-secret',
+            networkUrl: 'https://openvibe.network', networkInternalUrl: 'http://127.0.0.1:9' });
+        const signed = createApp({ deals, auth, now: () => NOW }).listen(0, '127.0.0.1');
+        await new Promise((x) => signed.once('listening', x));
+        const sb = `http://127.0.0.1:${signed.address().port}`;
+        const login = await fetch(`${sb}/auth/login?next=%2Fsearch%3Fq%3Dheadphones`, { redirect: 'manual' });
+        assert.strictEqual(login.status, 302);
+        const to = new URL(login.headers.get('location'));
+        assert.strictEqual(to.origin, 'https://openvibe.network', 'to Network');
+        assert.strictEqual(to.searchParams.get('client_id'), 'markets');
+        assert.strictEqual(to.searchParams.get('redirect_uri'), 'https://openvibe.markets/auth/callback', 'the callback Network has on file for markets');
+        const me = await fetch(`${sb}/auth/me`);
+        assert.ok([200, 401].includes(me.status), `the navbar's session answers (${me.status})`);
+        signed.close();
+        const index = require('fs').readFileSync(require('path').join(__dirname, '..', 'server', 'index.js'), 'utf8');
+        assert.match(index, /createSsoClient\(\{\s*site: 'markets'/, 'the process builds the client from OV_OAUTH_CLIENT_ID / _SECRET');
     } finally {
         server.close();
         fake.close();
