@@ -66,6 +66,13 @@ html[data-ov-motion="off"] .mk-photo.is-busy .mk-photo-said { animation: none; }
 @keyframes mk-pulse { 50% { opacity: .55; } }
 .mk-error { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--danger, #b91c1c); color: var(--danger, #fca5a5); }
 .mk-from-photo { margin: 8px 0 0; color: var(--text-secondary, #9aa4b2); }
+/* UI note #58 (12-08): the other marketplaces were below up to 24 deals; the first four (and All N) sit under the search. */
+.mk-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; font-size: .9rem; }
+.mk-jump span { color: var(--text-secondary, #9aa4b2); }
+.mk-jump a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--border, #2a3446); border-radius: 999px; color: var(--text, #e8ecf3); text-decoration: none; }
+.mk-jump a:hover, .mk-jump a:focus-visible { border-color: var(--accent, #3b82f6); }
+.mk-jump .mk-jump-all { border-style: dashed; }
+@media (pointer: coarse) { .mk-jump a { min-height: 44px; } }
 .mk-from-photo b { color: var(--text, #e8ecf3); }
 .mk-watch { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .mk-watch a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--accent, #5b8cff); }
