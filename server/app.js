@@ -8,7 +8,9 @@
  *     deals: server/deals.js's client ({ search(q, { limit }) })
  *
  * Pages: / (the search), /search?q= (results; noindex). API: GET /api/v1/search?q= → { q, deals, elsewhere }.
- * No account, no cookie, nothing kept: the words are not logged or stored.
+ * Searching needs no account and keeps nothing: the words are not logged or stored. Signing in (the navbar's) goes
+ * through OpenVibe.Network at /auth (openvibe-sdk/sso, the `markets` client), like every OpenVibe site: before
+ * 2026-12-08 Markets had no /auth, so a person who signed in at Network came back to a page still saying "Sign in".
  */
 const express = require('express');
 const path = require('node:path');
@@ -30,7 +32,7 @@ function limiter(max, windowMs) {
     };
 }
 
-function createApp({ deals, vision = null, now = () => Date.now(), photoLimits = { perHour: 10, perDay: 300 } }) {
+function createApp({ deals, vision = null, auth = null, now = () => Date.now(), photoLimits = { perHour: 10, perDay: 300 } }) {
     const perAddress = limiter(photoLimits.perHour, 3600e3);
     const perDay = limiter(photoLimits.perDay, 24 * 3600e3);
     const app = express();
@@ -69,6 +71,8 @@ function createApp({ deals, vision = null, now = () => Date.now(), photoLimits =
     });
     app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
     app.use('/shared', require('openvibe-shared/serve').handler());
+    // Sign-in, sign-out and the session the navbar reads (Network's /sso/check hands a signed-in browser back here).
+    if (auth) app.use('/auth', auth.router(express));
 
     async function find(q) {
         const [found] = await Promise.all([deals.search(q, { limit: 24 })]);

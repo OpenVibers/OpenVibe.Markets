@@ -2,7 +2,7 @@
   "name": "openvibe-markets",
   "version": "0.2.0",
   "private": true,
-  "description": "openvibe.markets: every marketplace, one search (plan \u00a7L.1). The surface over OpenVibe Deals, with the marketplaces opened with the search filled in.",
+  "description": "openvibe.markets: every marketplace, one search (plan §L.1). The surface over OpenVibe Deals, with the marketplaces opened with the search filled in.",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
@@ -14,6 +14,7 @@
   "license": "AGPL-3.0-only",
   "dependencies": {
     "express": "^4.21.2",
+    "openvibe-sdk": "https://git.openvibe.codes/api/v1/repos/openvibers/openvibe.sdk/archive/v0.199.0.tar.gz",
     "openvibe-shared": "https://git.openvibe.codes/api/v1/repos/openvibers/openvibe.shared/archive/v4.373.0.tar.gz"
   }
 }
