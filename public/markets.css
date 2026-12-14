@@ -10,10 +10,10 @@
 .mk-search { display: flex; gap: 8px; align-items: stretch; }
 .mk-search-box { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
 .mk-search-box input { flex: 1; min-width: 0; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--border, #1f2937);
-    background: var(--surface, transparent); color: var(--text, #e8ecf3); font: inherit; font-size: 16px; }
+    background: var(--bg-card, transparent); color: var(--text-primary, #e8ecf3); font: inherit; font-size: 16px; }
 .mk-search-box input:focus-visible { outline: 2px solid var(--accent, #5b8cff); outline-offset: 2px; }
 .mk-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid var(--border, #1f2937);
-    background: var(--surface, transparent); color: var(--text, #e8ecf3); font: inherit; font-weight: 600; cursor: pointer; transition: transform .12s ease; }
+    background: var(--bg-card, transparent); color: var(--text-primary, #e8ecf3); font: inherit; font-weight: 600; cursor: pointer; transition: transform .12s ease; }
 .mk-btn--primary { background: var(--accent, #5b8cff); border-color: transparent; color: var(--on-accent, var(--accent-contrast, #fff)); }
 .mk-btn:active { transform: scale(.97); }
 .mk-places { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -61,7 +61,7 @@ html[data-ov-motion="off"] .mk-elsewhere a, html[data-ov-motion="off"] .mk-btn {
 .mk-photo-btn input { inset: 0; }
 .mk-photo-said { color: var(--text-secondary, #9aa4b2); font-size: 14px; }
 .mk-photo.is-busy .mk-photo-btn { opacity: .6; pointer-events: none; }
-.mk-photo.is-busy .mk-photo-said { color: var(--text, #e8ecf3); animation: mk-pulse 1.2s ease-in-out infinite; }
+.mk-photo.is-busy .mk-photo-said { color: var(--text-primary, #e8ecf3); animation: mk-pulse 1.2s ease-in-out infinite; }
 html[data-ov-motion="off"] .mk-photo.is-busy .mk-photo-said { animation: none; }
 @keyframes mk-pulse { 50% { opacity: .55; } }
 .mk-error { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--danger, #b91c1c); color: var(--danger, #fca5a5); }
@@ -71,11 +71,11 @@ html[data-ov-motion="off"] .mk-photo.is-busy .mk-photo-said { animation: none; }
 /* UI note #58 (12-08): the other marketplaces were below up to 24 deals; the first four (and All N) sit under the search. */
 .mk-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0 0; font-size: .9rem; }
 .mk-jump span { color: var(--text-secondary, #9aa4b2); }
-.mk-jump a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--border, #2a3446); border-radius: 999px; color: var(--text, #e8ecf3); text-decoration: none; }
+.mk-jump a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--border, #2a3446); border-radius: 999px; color: var(--text-primary, #e8ecf3); text-decoration: none; }
 .mk-jump a:hover, .mk-jump a:focus-visible { border-color: var(--accent, #3b82f6); }
 .mk-jump .mk-jump-all { border-style: dashed; }
 @media (pointer: coarse) { .mk-jump a { min-height: 44px; } }
-.mk-from-photo b { color: var(--text, #e8ecf3); }
+.mk-from-photo b { color: var(--text-primary, #e8ecf3); }
 .mk-watch { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .mk-watch a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--accent, #5b8cff); }
 .mk-watch small { color: var(--text-secondary, #9aa4b2); }
