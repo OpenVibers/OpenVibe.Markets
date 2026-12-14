@@ -64,7 +64,7 @@ html[data-ov-motion="off"] .mk-elsewhere a, html[data-ov-motion="off"] .mk-btn {
 .mk-photo.is-busy .mk-photo-said { color: var(--text-primary, #e8ecf3); animation: mk-pulse 1.2s ease-in-out infinite; }
 html[data-ov-motion="off"] .mk-photo.is-busy .mk-photo-said { animation: none; }
 @keyframes mk-pulse { 50% { opacity: .55; } }
-.mk-error { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--danger, #b91c1c); color: var(--danger, #fca5a5); }
+.mk-error { padding: 10px 14px; border-radius: 12px; border: 1px solid var(--danger, #b91c1c); color: var(--danger-text, var(--danger, #fca5a5)); }
 /* What was searched, said once above the box (UI note #246, 12-08: the results page had no heading). */
 .mk-results-h { margin: 0 0 10px; font-size: clamp(1.15rem, 4vw, 1.5rem); line-height: 1.25; overflow-wrap: anywhere; }
 .mk-from-photo { margin: 8px 0 0; color: var(--text-secondary, #9aa4b2); }
