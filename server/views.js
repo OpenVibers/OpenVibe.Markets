@@ -67,8 +67,8 @@ const photoForm = () => `<form class="mk-photo" method="post" action="/photo">
 function home({ photo = false, error = null } = {}) {
     return page({
         title: 'Every marketplace, one search', body: `
-<section class="mk-hero"><h1>Every marketplace, one search</h1>
-<p class="mk-lede">New, used, refurbished and local. Deals the community found, with every price shown as of when it was seen, and the big marketplaces one tap away with your search already in.</p>
+<section class="mk-hero"><h1>Search deals and marketplaces</h1>
+<p class="mk-lede">Results below are OpenVibe Deals' offers, each price as of when it was seen. The marketplaces open their own search with your words already in; Markets does not index their listings yet.</p>
 ${error ? `<p class="mk-error" role="alert">${esc(error)}</p>` : ''}${searchForm()}${photo ? photoForm() : ''}</section>
 <section class="mk-sec"><h2>Where it looks</h2><ul class="mk-places">${PLACES.map((p) => `<li><b>${esc(p.name)}</b><small>${esc(p.kind)}</small></li>`).join('')}</ul></section>
 <ul class="mk-promises">

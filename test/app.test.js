@@ -48,7 +48,8 @@ const OFFERS = [
 
         let r = await get('/');
         assert.strictEqual(r.status, 200);
-        assert.match(r.text, /Every marketplace, one search/);
+        assert.match(r.text, /Search deals and marketplaces/);
+        assert.match(r.text, /Markets does not index their listings yet/);
         assert.match(r.text, /<form class="mk-search" method="get" action="\/search"/);
         assert.match(r.text, /Facebook Marketplace/);
         assert.match(r.text, /data-ov-trending="own"/, 'a product search keeps its own examples, never the page\'s headings');
