@@ -90,8 +90,9 @@ function results({ q, deals, links, now = Date.now(), fromPhoto = false }) {
         : '<p class="mk-empty">No deal on OpenVibe Deals matches these words yet. The marketplaces below search their own listings.</p>')
         : `<p class="mk-empty">${esc(deals.error || 'Deals could not be searched just now.')} The marketplaces below still work.</p>`;
     return page({
-        title: `${q}: every marketplace`, path: `/search?q=${encodeURIComponent(q)}`, robots: 'noindex, follow', body: `
-<header class="mk-head"><h1 class="mk-results-h">“${esc(q)}” on every marketplace</h1>${searchForm(q)}${fromPhoto ? `<p class="mk-from-photo">From your photo: <b>${esc(q)}</b>. Not quite it? Change the words above.</p>` : ''}
+        title: `${q}: OpenVibe Deals and marketplace links`, description: `OpenVibe Deals results for “${q}”; other marketplaces open their own search with these words.`, path: `/search?q=${encodeURIComponent(q)}`, robots: 'noindex, follow', body: `
+<header class="mk-head"><h1 class="mk-results-h">“${esc(q)}” on OpenVibe Deals</h1>${searchForm(q)}${fromPhoto ? `<p class="mk-from-photo">From your photo: <b>${esc(q)}</b>. Not quite it? Change the words above.</p>` : ''}
+<p class="mk-note mk-search-note">Results below are OpenVibe Deals' offers. The marketplaces under “Also search” open in a new tab with your words filled in; Markets does not index their listings.</p>
 ${links.length ? `<nav class="mk-jump" aria-label="Search it on other marketplaces"><span>Also search</span>${links.slice(0, 4).map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>`).join('')}<a class="mk-jump-all" href="#mk-else-h">All ${links.length}</a></nav>` : ''}</header>
 <section class="mk-sec" aria-labelledby="mk-deals-h"><h2 id="mk-deals-h">Deals from OpenVibe Deals</h2>${found}
 <p class="mk-watch"><a href="https://openvibe.deals/watches?query=${encodeURIComponent(q)}">Alert me about new deals for “${esc(q)}”</a> <small>on OpenVibe Deals, when you are signed in</small></p></section>

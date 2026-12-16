@@ -79,7 +79,8 @@ const OFFERS = [
         assert.match(jump[1], /<a class="mk-jump-all" href="#mk-else-h">All \d+<\/a>/);
         assert.match(r.text, /<h2 id="mk-deals-h">Deals from OpenVibe Deals<\/h2>/);
         // UI note #246 (12-08): the results page says what was searched, as its one h1.
-        assert.match(r.text, /<h1 class="mk-results-h">“headphones” on every marketplace<\/h1>/);
+        assert.match(r.text, /<h1 class="mk-results-h">“headphones” on OpenVibe Deals<\/h1>/);
+        assert.match(r.text, /Markets does not index their listings/);
         assert.strictEqual((r.text.match(/<h1/g) || []).length, 1, 'one h1');
         assert.match(r.text, /href="https:\/\/openvibe\.deals\/watches\?query=headphones">Alert me about new deals for “headphones”/, 'alerts are Deals\' watches');
 
