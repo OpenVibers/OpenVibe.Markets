@@ -1,0 +1,11 @@
+'use strict';
+const assert = require('assert');
+const html = require('../server/views').home({});
+const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+const types = blocks.flatMap((b) => [].concat(b['@type']));
+assert(types.includes('WebSite'), 'WebSite JSON-LD');
+assert(types.includes('Organization'), 'Organization JSON-LD');
+const site = blocks.find((b) => b['@type'] === 'WebSite');
+assert.strictEqual(site.name, 'OpenVibe.Markets');
+assert.match(site.potentialAction.target.urlTemplate, /\/search\?q=/);
+console.log('seo: markets home WebSite and Organization JSON-LD: passed');

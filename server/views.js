@@ -39,9 +39,9 @@ function asOf(iso, now = Date.now()) {
     return `as of ${new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}`;
 }
 
-function page({ title, body, path = '/', description = 'Every marketplace, one search: new, used, refurbished and local, with every price shown as of its time.', robots = 'index, follow' }) {
+function page({ title, body, path = '/', description = 'Every marketplace, one search: new, used, refurbished and local, with every price shown as of its time.', robots = 'index, follow', jsonLd = undefined }) {
     return shell.page({
-        name: 'OpenVibe.Markets', siteName: 'OpenVibe.Markets', title, description, canonical: `${SITE}${path}`, robots,
+        name: 'OpenVibe.Markets', siteName: 'OpenVibe.Markets', title, description, canonical: `${SITE}${path}`, robots, jsonLd,
         navbar: { service: 'markets', apiBase: 'https://openvibe.network',
             // Sign in, out and the session through this site's own /auth (openvibe-sdk/sso), like Trade, Deals and Food:
             // without loginUrl the navbar sent people to Network's /login, which came back still saying "Sign in" (12-08).
@@ -66,7 +66,7 @@ const photoForm = () => `<form class="mk-photo" method="post" action="/photo">
 
 function home({ photo = false, error = null } = {}) {
     return page({
-        title: 'Every marketplace, one search', body: `
+        title: 'Every marketplace, one search', jsonLd: [require('openvibe-shared/seo').jsonLd.website({ name: 'OpenVibe.Markets', url: 'https://openvibe.markets/', description: 'Every marketplace, one search: new, used, refurbished and local, with every price shown as of its time.', searchUrl: 'https://openvibe.markets/search?q={q}' })], body: `
 <section class="mk-hero"><h1>Search deals and marketplaces</h1>
 <p class="mk-lede">Results below are OpenVibe Deals' offers, each price as of when it was seen. The marketplaces open their own search with your words already in; Markets does not index their listings yet.</p>
 ${error ? `<p class="mk-error" role="alert">${esc(error)}</p>` : ''}${searchForm()}${photo ? photoForm() : ''}</section>
