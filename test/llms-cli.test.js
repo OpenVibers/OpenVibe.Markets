@@ -113,10 +113,17 @@ const OFFERS = [
         assert.strictEqual(results.status, 200);
         assert.match(results.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, 'HTML /search varies on Accept');
         assert.ok(results.text.includes('Noise cancelling headphones'));
+        assert.strictEqual(results.headers.get('x-robots-tag'), 'noindex, follow', 'HTML /search stays noindex');
         const searchMd = await get('/search?q=headphones', { accept: 'text/markdown' });
         assert.strictEqual(searchMd.status, 200);
         assert.match(searchMd.headers.get('content-type') || '', /^text\/markdown/);
         assert.match(searchMd.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, 'Markdown /search varies on Accept');
+        assert.strictEqual(searchMd.headers.get('x-robots-tag'), 'noindex, follow', 'negotiated Markdown /search keeps noindex');
+        const searchNamed = await get('/search.md?q=headphones');
+        assert.strictEqual(searchNamed.status, 200);
+        assert.match(searchNamed.headers.get('content-type') || '', /^text\/markdown/);
+        assert.match(searchNamed.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, 'named Markdown /search varies on Accept');
+        assert.strictEqual(searchNamed.headers.get('x-robots-tag'), 'noindex, follow', '/search.md keeps noindex');
         console.log('llms cli ok');
     } finally {
         server.close();
