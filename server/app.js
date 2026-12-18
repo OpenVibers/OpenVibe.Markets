@@ -60,8 +60,9 @@ function createApp({ deals, vision = null, auth = null, now = () => Date.now(), 
     app.use((req, res, next) => {
         const twin = req.path.endsWith('.md') || req.query.format === 'markdown' || String(req.headers.accept || '').includes('text/markdown');
         if (!agentDiscoveryPaths.has(req.path) && !twin) return next();
-        // Search results stay noindex on every representation: the twin carries the same X-Robots-Tag as the HTML page.
-        if (req.path === '/search' || req.path === '/search.md') res.set('X-Robots-Tag', 'noindex, follow');
+        // Search results stay noindex on every representation, with the same case-insensitive, optional-trailing-slash
+        // route matching as Express's /search route and its .md twin (/search/, /Search, /search.md).
+        if (/^\/search(?:\/|\.md)?$/i.test(req.path) || /^\/search\/\.md$/i.test(req.path)) res.set('X-Robots-Tag', 'noindex, follow');
         return agentLayer(req, res, next);
     });
     // Every page crawlable, by every bot, AI included (the owner, 2026-11-21: "Everything should be just crawlable"); a search

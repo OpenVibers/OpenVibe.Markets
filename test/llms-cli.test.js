@@ -124,6 +124,23 @@ const OFFERS = [
         assert.match(searchNamed.headers.get('content-type') || '', /^text\/markdown/);
         assert.match(searchNamed.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, 'named Markdown /search varies on Accept');
         assert.strictEqual(searchNamed.headers.get('x-robots-tag'), 'noindex, follow', '/search.md keeps noindex');
+        for (const path of ['/search/?q=headphones', '/Search?q=headphones', '/Search/?q=headphones']) {
+            const slashHtml = await get(path);
+            assert.strictEqual(slashHtml.status, 200, `${path} HTML`);
+            assert.match(slashHtml.headers.get('content-type') || '', /^text\/html/);
+            assert.strictEqual(slashHtml.headers.get('x-robots-tag'), 'noindex, follow', `${path} HTML keeps noindex`);
+            const slashMd = await get(path, { accept: 'text/markdown' });
+            assert.strictEqual(slashMd.status, 200, `${path} Markdown`);
+            assert.match(slashMd.headers.get('content-type') || '', /^text\/markdown/);
+            assert.match(slashMd.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, `${path} Markdown varies on Accept`);
+            assert.strictEqual(slashMd.headers.get('x-robots-tag'), 'noindex, follow', `${path} Markdown keeps noindex`);
+        }
+        for (const path of ['/search/.md?q=headphones', '/Search.md?q=headphones']) {
+            const namedVariant = await get(path);
+            assert.strictEqual(namedVariant.status, 200, path);
+            assert.match(namedVariant.headers.get('content-type') || '', /^text\/markdown/);
+            assert.strictEqual(namedVariant.headers.get('x-robots-tag'), 'noindex, follow', `${path} keeps noindex`);
+        }
         console.log('llms cli ok');
     } finally {
         server.close();
