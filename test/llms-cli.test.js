@@ -96,19 +96,27 @@ const OFFERS = [
         const md = await get('/', { accept: 'text/markdown' });
         assert.strictEqual(md.status, 200);
         assert.match(md.headers.get('content-type') || '', /^text\/markdown/);
+        assert.match(md.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, 'Markdown / varies on Accept');
         assert.match(md.text, /^---\ntitle: /);
         assert.ok(md.text.includes('Search deals and marketplaces'));
         assert.ok(md.text.includes('## For AI agents'), 'twin carries the For AI agents block');
         const named = await get('/index.md');
         assert.strictEqual(named.status, 200);
         assert.match(named.headers.get('content-type') || '', /^text\/markdown/);
+        assert.match(named.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, 'named Markdown varies on Accept');
         const html = await get('/');
         assert.strictEqual(html.status, 200);
         assert.match(html.headers.get('content-type') || '', /^text\/html/);
+        assert.match(html.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, 'HTML / varies on Accept so a shared cache never serves it to a Markdown client');
         assert.ok(html.text.includes('<section class="mk-hero">'));
         const results = await get('/search?q=headphones');
         assert.strictEqual(results.status, 200);
+        assert.match(results.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, 'HTML /search varies on Accept');
         assert.ok(results.text.includes('Noise cancelling headphones'));
+        const searchMd = await get('/search?q=headphones', { accept: 'text/markdown' });
+        assert.strictEqual(searchMd.status, 200);
+        assert.match(searchMd.headers.get('content-type') || '', /^text\/markdown/);
+        assert.match(searchMd.headers.get('vary') || '', /(?:^|,\s*)Accept(?:,|$)/i, 'Markdown /search varies on Accept');
         console.log('llms cli ok');
     } finally {
         server.close();

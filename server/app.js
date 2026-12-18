@@ -136,13 +136,13 @@ curl -fsS -H "Accept: text/markdown" "${SITE}/" | head -20
     app.get('/', handle(async (req, res) => {
         const q = clean(req.query.q);
         if (q) return res.redirect(302, `/search?q=${encodeURIComponent(q)}`);
-        res.set('Cache-Control', 'public, max-age=300').send(v.home({ photo: Boolean(vision && vision.ready) }));
+        res.set({ 'Cache-Control': 'public, max-age=300', Vary: 'Accept' }).send(v.home({ photo: Boolean(vision && vision.ready) }));
     }));
     app.get('/search', handle(async (req, res) => {
         const q = clean(req.query.q);
         if (!q) return res.redirect(302, '/');
         const out = await find(q);
-        res.set({ 'Cache-Control': 'public, max-age=60', 'X-Robots-Tag': 'noindex, follow' }).send(v.results({ q, deals: out.deals, links: out.elsewhere, now: now(), fromPhoto: req.query.from === 'photo' }));
+        res.set({ 'Cache-Control': 'public, max-age=60', Vary: 'Accept', 'X-Robots-Tag': 'noindex, follow' }).send(v.results({ q, deals: out.deals, links: out.elsewhere, now: now(), fromPhoto: req.query.from === 'photo' }));
     }));
     // Search by photo (v0.2): Vision names it, Markets searches the words. Nothing of the photo is kept here.
     app.post('/photo', express.urlencoded({ extended: false, limit: '3mb' }), handle(async (req, res) => {
