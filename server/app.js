@@ -49,24 +49,77 @@ function createApp({ deals, vision = null, auth = null, now = () => Date.now(), 
     });
     app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'markets' }));
     app.get('/api/ready', (_req, res) => res.json({ status: 'ok', service: 'markets' }));
+    const openapi = require('./openapi');
+    app.get('/openapi.json', (_req, res) => res.type('application/json').set('Cache-Control', 'public, max-age=3600').send(JSON.stringify(openapi)));
+    // The agent layer (openvibe-shared/agent-layer): /.well-known/agent.json, the MCP card and the Markdown twins of public
+    // pages. Only discovery and twin requests reach this mount; HTML pages keep their own routes.
+    const agentDescriptor = require('./agent-descriptor');
+    const agentLayer = express();
+    require('openvibe-shared/agent-layer').mount(agentLayer, { descriptor: agentDescriptor });
+    const agentDiscoveryPaths = new Set(['/.well-known/agent.json', '/.well-known/mcp.json', '/.well-known/mcp']);
+    app.use((req, res, next) => {
+        const twin = req.path.endsWith('.md') || req.query.format === 'markdown' || String(req.headers.accept || '').includes('text/markdown');
+        if (!agentDiscoveryPaths.has(req.path) && !twin) return next();
+        return agentLayer(req, res, next);
+    });
     // Every page crawlable, by every bot, AI included (the owner, 2026-11-21: "Everything should be just crawlable"); a search
-    // here reads OpenVibe Deals only, so it is no cost to open. The site had no sitemap.
+    // here reads OpenVibe Deals only, so it is no cost to open. A greeting for agents opens robots.txt, and a sitemap names the home.
     const seo = require('openvibe-shared/seo');
-    app.get('/robots.txt', (_req, res) => res.type('text').set('Cache-Control', 'public, max-age=3600').send(seo.robotsTxt({ disallow: ['/auth/'], sitemaps: ['https://openvibe.markets/sitemap.xml'] })));
-    app.get('/sitemap.xml', (_req, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(seo.sitemapXml([{ loc: 'https://openvibe.markets/', changefreq: 'daily', priority: 1.0 }])));
-    app.get('/llms.txt', (_req, res) => res.type('text').send([
-        '# OpenVibe.Markets', '', '> Every marketplace, one search: OpenVibe Deals\' offers (each price as of its time) and the big marketplaces opened with the search filled in.', '',
-        '- Search: https://openvibe.markets/search?q=<words>', '- API: GET https://openvibe.markets/api/v1/search?q=<words> → { q, deals: { ok, total, results }, elsewhere: [{ name, kind, url }] }', '',
-        '## Optional', '', '- [Full text (llms-full.txt)](https://openvibe.markets/llms-full.txt): the home page as words', '',
+    const greeting = require('openvibe-shared/agent-hospitality').robotsGreeting().join('\n');
+    app.get('/robots.txt', (_req, res) => res.type('text').set('Cache-Control', 'public, max-age=3600').send([
+        greeting,
+        seo.robotsTxt({ disallow: ['/auth/'], sitemaps: ['https://openvibe.markets/sitemap.xml'] }),
+        '# Agent manifest: https://openvibe.markets/.well-known/agent.json',
+        '# MCP discovery: https://openvibe.markets/.well-known/mcp.json',
+        '',
     ].join('\n')));
-    // The full text for language models (SEO-33): the home page as Markdown from its own render (11-28: /llms-full.txt
-    // was a 404 to agents, tools/llms-check.js).
-    app.get('/llms-full.txt', (_req, res) => {
-        const words = require('openvibe-shared/agent-layer').markdownTwin({ html: v.home({ photo: Boolean(vision && vision.ready) }), canonical: 'https://openvibe.markets/' }).replace(/^---[\s\S]*?\n---\n/, '').trim();
-        res.type('text').set('Cache-Control', 'public, max-age=3600').send(seo.llmsFull({
-            site: { name: 'OpenVibe.Markets', url: 'https://openvibe.markets' },
+    app.get('/sitemap.xml', (_req, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(seo.sitemapXml([{ loc: 'https://openvibe.markets/', changefreq: 'daily', priority: 1.0 }])));
+    const SITE = 'https://openvibe.markets';
+    // The curl + jq recipes and agent links for /llms.txt and /llms-full.txt (plan-seo-agents section 2, command line).
+    const commandLine = () => `## Command line
+
+Public marketplace search and metadata with curl and jq:
+
+\`\`\`sh
+curl -fsS "${SITE}/api/v1/search?q=headphones" | jq '.deals.total'
+curl -fsS "${SITE}/api/v1/search?q=headphones" | jq '.deals.results[0] | {title, price}'
+curl -fsS "${SITE}/openapi.json" | jq '.paths | length'
+curl -fsS -H "Accept: text/markdown" "${SITE}/" | head -20
+\`\`\`
+`;
+    app.get('/llms.txt', (_req, res) => {
+        const text = seo.llmsTxt({
+            name: 'OpenVibe.Markets',
             summary: 'Every marketplace, one search: OpenVibe Deals\' offers (each price as of its time) and the big marketplaces opened with the search filled in.',
-            sections: [{ title: 'OpenVibe.Markets', url: '/', body: words }],
+            base: SITE,
+            agents: agentDescriptor,
+            sections: [
+                { title: 'Search and API', links: [
+                    { title: 'Search deals and marketplaces', url: `${SITE}/search?q=<words>`, note: 'HTML; results are noindex, follow' },
+                    { title: 'Search API', url: `${SITE}/api/v1/search?q=<words>`, note: 'JSON: { q, deals: { ok, total, results }, elsewhere: [{ id, name, kind, url }] }' },
+                    { title: 'OpenAPI 3.1 document', url: `${SITE}/openapi.json`, note: 'the search and health routes' },
+                    { title: 'The OpenVibe network for agents', url: 'https://openvibe.network/agents', note: 'every site and tool, MCP tools and CLI recipes' },
+                ] },
+            ],
+            optional: [
+                { title: 'Full text for language models', url: `${SITE}/llms-full.txt`, note: 'the command line and the home page as words' },
+                { title: 'Sitemap', url: `${SITE}/sitemap.xml` },
+            ],
+        });
+        const body = text.includes('\n## Optional\n') ? text.replace('\n## Optional\n', `\n${commandLine()}\n## Optional\n`) : `${text}\n${commandLine()}`;
+        res.type('text').set('Cache-Control', 'public, max-age=3600').send(body);
+    });
+    // The full text for language models: the command-line recipes first, then the home page as Markdown from its own render.
+    app.get('/llms-full.txt', (_req, res) => {
+        const words = require('openvibe-shared/agent-layer').markdownTwin({ html: v.home({ photo: Boolean(vision && vision.ready) }), canonical: `${SITE}/` }).replace(/^---[\s\S]*?\n---\n/, '').trim();
+        res.type('text').set('Cache-Control', 'public, max-age=3600').send(seo.llmsFull({
+            site: { name: 'OpenVibe.Markets', url: SITE },
+            summary: 'Every marketplace, one search: OpenVibe Deals\' offers (each price as of its time) and the big marketplaces opened with the search filled in.',
+            base: SITE,
+            sections: [
+                { title: 'Command line', url: `${SITE}/llms.txt`, body: commandLine().replace(/^## Command line\n\n/, '') },
+                { title: 'OpenVibe.Markets', url: '/', body: words },
+            ],
         }));
     });
     app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
