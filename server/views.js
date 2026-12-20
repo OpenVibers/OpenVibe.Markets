@@ -5,6 +5,7 @@
  */
 const shell = require('openvibe-shared/shell');
 const serve = require('openvibe-shared/serve');
+const seo = require('openvibe-shared/seo');
 const { PLACES } = require('./elsewhere');
 
 // Our own files by their content (a release's change is a new address, so neither a browser nor Cloudflare keeps an old
@@ -39,7 +40,11 @@ function asOf(iso, now = Date.now()) {
     return `as of ${new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}`;
 }
 
-function page({ title, body, path = '/', description = 'Every marketplace, one search: new, used, refurbished and local, with every price shown as of its time.', robots = 'index, follow', jsonLd = undefined }) {
+// The one home summary: the page default, the home JSON-LD and both llms
+// summaries all serve this text.
+const DESCRIPTION = 'Every marketplace, one search: new, used, refurbished and local, with every price shown as of its time.';
+
+function page({ title, body, path = '/', description = DESCRIPTION, robots = 'index, follow', jsonLd = undefined }) {
     return shell.page({
         name: 'OpenVibe.Markets', siteName: 'OpenVibe.Markets', title, description, canonical: `${SITE}${path}`, robots, jsonLd,
         navbar: { service: 'markets', apiBase: 'https://openvibe.network',
@@ -66,7 +71,7 @@ const photoForm = () => `<form class="mk-photo" method="post" action="/photo">
 
 function home({ photo = false, error = null } = {}) {
     return page({
-        title: 'Every marketplace, one search', jsonLd: [require('openvibe-shared/seo').jsonLd.website({ name: 'OpenVibe.Markets', url: 'https://openvibe.markets/', description: 'Every marketplace, one search: new, used, refurbished and local, with every price shown as of its time.', searchUrl: 'https://openvibe.markets/search?q={q}' })], body: `
+        title: 'Every marketplace, one search · OpenVibe.Markets', jsonLd: [seo.jsonLd.website({ name: 'OpenVibe.Markets', url: 'https://openvibe.markets/', description: DESCRIPTION, searchUrl: 'https://openvibe.markets/search?q={q}' })], body: `
 <section class="mk-hero"><h1>Search deals and marketplaces</h1>
 <p class="mk-lede">Results below are OpenVibe Deals' offers, each price as of when it was seen. The marketplaces open their own search with your words already in; Markets does not index their listings yet.</p>
 ${error ? `<p class="mk-error" role="alert">${esc(error)}</p>` : ''}${searchForm()}${photo ? photoForm() : ''}</section>
@@ -101,4 +106,4 @@ ${links.length ? `<nav class="mk-jump" aria-label="Search it on other marketplac
 <p class="mk-note">These open each marketplace's own search with your words in it. Markets does not fetch from them or know what you do there; as a permitted feed comes for one, its listings join the results above.</p></section>` });
 }
 
-module.exports = { page, home, results, esc, money, asOf };
+module.exports = { page, home, results, esc, money, asOf, DESCRIPTION };

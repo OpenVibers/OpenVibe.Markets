@@ -93,7 +93,7 @@ curl -fsS -H "Accept: text/markdown" "${SITE}/" | head -20
     app.get('/llms.txt', (_req, res) => {
         const text = seo.llmsTxt({
             name: 'OpenVibe.Markets',
-            summary: 'Every marketplace, one search: OpenVibe Deals\' offers (each price as of its time) and the big marketplaces opened with the search filled in.',
+            summary: v.DESCRIPTION,
             base: SITE,
             agents: agentDescriptor,
             sections: [
@@ -117,7 +117,7 @@ curl -fsS -H "Accept: text/markdown" "${SITE}/" | head -20
         const words = require('openvibe-shared/agent-layer').markdownTwin({ html: v.home({ photo: Boolean(vision && vision.ready) }), canonical: `${SITE}/` }).replace(/^---[\s\S]*?\n---\n/, '').trim();
         res.type('text').set('Cache-Control', 'public, max-age=3600').send(seo.llmsFull({
             site: { name: 'OpenVibe.Markets', url: SITE },
-            summary: 'Every marketplace, one search: OpenVibe Deals\' offers (each price as of its time) and the big marketplaces opened with the search filled in.',
+            summary: v.DESCRIPTION,
             base: SITE,
             sections: [
                 { title: 'Command line', url: `${SITE}/llms.txt`, body: commandLine().replace(/^## Command line\n\n/, '') },
