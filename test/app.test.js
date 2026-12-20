@@ -107,6 +107,8 @@ const OFFERS = [
         assert.ok(!/Disallow: \/search/.test(r.text) && /Sitemap: https:\/\/openvibe\.markets\/sitemap\.xml/.test(r.text), r.text);
         assert.match((await get('/sitemap.xml')).text, /<loc>https:\/\/openvibe\.markets\/<\/loc>/);
         assert.match((await get('/llms.txt')).text, /OpenVibe\.Markets/);
+        // The served llms.txt summary is the one shared home summary (the same text the home meta tags and JSON-LD serve).
+        assert.ok((await get('/llms.txt')).text.includes('> Every marketplace, one search: new, used, refurbished and local, with every price shown as of its time.'), 'llms.txt summary is the shared home summary');
         // llms-full.txt (11-28: a 404 to agents): the home page as words, linked from llms.txt.
         const full = await get('/llms-full.txt');
         assert.strictEqual(full.status, 200);
