@@ -59,7 +59,7 @@ const OFFERS = [
         r = await get('/search?q=headphones');
         assert.strictEqual(r.status, 200);
         assert.strictEqual(r.headers.get('x-robots-tag'), 'noindex, follow');
-        assert.match(r.text, /31 deals on OpenVibe Deals, the newest 3 here/);
+        assert.match(r.text, /31 deals on OpenVibe Deals, 3 of them here, best title matches first/);
         assert.match(r.text, /\$149\.99<\/b><s>\$199\.99<\/s><small>as of 3 hours ago<\/small>/, 'a price with its time and the price before');
         assert.match(r.text, /as of Nov 10, 2026/);
         assert.match(r.text, /price not stated/);
@@ -70,7 +70,8 @@ const OFFERS = [
         assert.match(r.text, /href="https:\/\/openvibe\.finance\/ahead\?cost=149\.99">Can I afford it\?/);
         assert.doesNotMatch(r.text, /javascript:alert/, 'only https links');
         assert.match(r.text, /<a href="https:\/\/www\.ebay\.com\/sch\/i\.html\?_nkw=headphones" target="_blank" rel="noopener noreferrer">/);
-        assert.strictEqual(asked.pop(), '/api/v1/search?q=headphones&limit=24');
+        // Deals answers its 50-offer maximum so Markets ranks before applying its 24-card page limit.
+        assert.strictEqual(asked.pop(), '/api/v1/search?q=headphones&limit=50');
         // UI note #58 (12-08): the other marketplaces sat below up to 24 deals; the first four and All N are under the search,
         // before the deals, and the deals say where they are from.
         const jump = /<nav class="mk-jump" aria-label="Search it on other marketplaces">([\s\S]*?)<\/nav>/.exec(r.text);

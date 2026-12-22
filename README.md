@@ -16,7 +16,8 @@ Every marketplace, one search: **https://openvibe.markets** (plan §L.1).
 - **Search by photo.** A photo of the thing (shrunk to 1024 px in the browser, its camera data not carried over) goes
   once to OpenVibe Vision, which names it as a short shopping search with Markets' own token (Network #1118:
   `vision.image.ask`); those words are searched. Neither keeps the photo. Ten an hour per address, a daily total.
-- **Neutral and private.** A commission never raises a result. Searching needs no account; the words are not kept.
+- **Neutral and private.** A commission never raises a result; offers whose title matches the searched words come first
+  (then Deals' newest order), and nothing is boosted commercially. Searching needs no account; the words are not kept.
 - `GET /api/v1/search?q=` answers `{ q, deals: { ok, total, results }, elsewhere: [{ name, kind, url }] }`.
 
 Next (plan §L.1's order): eBay and Best Buy through their APIs (keys), affiliate feeds, Compare

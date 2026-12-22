@@ -9,6 +9,28 @@
  */
 const take = (v) => (v == null ? null : v);
 
+/** Fold case, accents and punctuation so a title and the query's words compare in one readable form. */
+const fold = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
+ * 12-22 (plan card 101; the owner, 12-05): "Rank matching products first in Markets." Deals answers newest first, so
+ * a coffee maker created later than a matching desk lamp came first. Put titles matching the query's words ahead
+ * (exact title, then the phrase, then title words, including a plural/prefix), keeping Deals' order for ties.
+ */
+function rank(results, query) {
+    const phrase = fold(query);
+    if (!phrase) return results;
+    const words = [...new Set(phrase.split(' ').filter(Boolean))];
+    return results.map((result, index) => {
+        const title = fold(result.title), titleWords = title.split(' ').filter(Boolean), seen = new Set(titleWords);
+        // The phrase must be whole words: "ring stand" is not inside "Spring Stand".
+        const exact = title === phrase, contains = !exact && ` ${title} `.includes(` ${phrase} `);
+        const matched = words.filter((word) => seen.has(word)).length;
+        const prefix = words.filter((word) => word.length > 2 && titleWords.some((t) => t.startsWith(word))).length;
+        return { result, index, score: (exact ? 1000 : contains ? 100 : 0) + matched * 10 + prefix };
+    }).sort((a, b) => b.score - a.score || a.index - b.index).map((x) => x.result);
+}
+
 function resultOf(o) {
     const obs = o.latest_observation || {};
     const feed = o.feed || {};
@@ -32,13 +54,33 @@ function createDeals({ baseUrl, fetchImpl = globalThis.fetch, timeoutMs = 5000 }
     const base = String(baseUrl || '').replace(/\/+$/, '');
     async function search(q, { limit = 20 } = {}) {
         if (!base) return { ok: false, total: 0, results: [], error: 'Deals is not connected here.' };
+        const pageLimit = Math.min(50, Math.max(1, Math.trunc(limit) || 20));
+        // Deals caps one search answer at 50 and orders it newest first. Read every matching page (its offset
+        // caps at 1000) before ranking so an older exact title is not hidden behind 50 newer description hits.
+        const perPage = 50;
+        const offers = [];
+        const seenUrls = new Set();
+        const signal = AbortSignal.timeout(timeoutMs);
+        let total = 0;
         try {
-            const res = await fetchImpl(`${base}/api/v1/search?q=${encodeURIComponent(q)}&limit=${Math.min(50, Math.max(1, limit))}`, {
-                headers: { accept: 'application/json', 'user-agent': 'OpenVibe.Markets' }, signal: AbortSignal.timeout(timeoutMs), redirect: 'error',
-            });
-            const body = await res.json().catch(() => null);
-            if (!res.ok || !body || !Array.isArray(body.offers)) return { ok: false, total: 0, results: [], error: `Deals answered ${res.status}.` };
-            return { ok: true, total: Number(body.total) || body.offers.length, results: body.offers.map(resultOf).filter((r) => r.title && /^https:\/\//.test(r.url)) };
+            for (let offset = 0; ; offset += perPage) {
+                const page = `${base}/api/v1/search?q=${encodeURIComponent(q)}&limit=${perPage}${offset ? `&offset=${offset}` : ''}`;
+                const res = await fetchImpl(page, {
+                    headers: { accept: 'application/json', 'user-agent': 'OpenVibe.Markets' }, signal, redirect: 'error',
+                });
+                const body = await res.json().catch(() => null);
+                if (!res.ok || !body || !Array.isArray(body.offers)) return { ok: false, total: 0, results: [], error: `Deals answered ${res.status}.` };
+                if (!offset) total = Number(body.total) || body.offers.length;
+                else if (Number(body.total)) total = Number(body.total);
+                for (const offer of body.offers) {
+                    const result = resultOf(offer);
+                    if (!result.title || !/^https:\/\//.test(result.url) || seenUrls.has(result.url)) continue;
+                    seenUrls.add(result.url);
+                    offers.push(result);
+                }
+                if (body.offers.length < perPage || offset + perPage >= total || offset >= 1000) break;
+            }
+            return { ok: true, total, results: rank(offers, q).slice(0, pageLimit) };
         } catch (err) {
             return { ok: false, total: 0, results: [], error: err && err.name === 'TimeoutError' ? 'Deals did not answer in time.' : 'Deals could not be reached.' };
         }
