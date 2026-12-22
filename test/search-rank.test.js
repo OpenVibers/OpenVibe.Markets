@@ -82,6 +82,12 @@ const RANKED = [
             assert.strictEqual(hidden.deals.total, newer + 1, 'keeps the truthful total');
         }
 
+        // Offers shifted by inserts between pages can repeat a URL; each result appears once.
+        const duplicate = offer('Desk Lamp', 'exact-desk-lamp');
+        answers['desk lamp'] = [duplicate, ...Array.from({ length: 60 }, (_, i) => offer(`Desk accessory ${i + 1}`, `newer-${i + 1}`)), duplicate];
+        const deduped = await (await fetch(`${base}/api/v1/search?q=desk%20lamp`)).json();
+        assert.deepStrictEqual(deduped.deals.results.filter((x) => x.url.endsWith('/exact-desk-lamp')).length, 1, 'a repeated URL across pages is listed once');
+
         const empty = await (await fetch(`${base}/api/v1/search?q=sofa`)).json();
         assert.deepStrictEqual([empty.deals.ok, empty.deals.results.length], [true, 0], 'no matches stays an ordinary empty answer');
     } finally {

@@ -59,18 +59,25 @@ function createDeals({ baseUrl, fetchImpl = globalThis.fetch, timeoutMs = 5000 }
         // caps at 1000) before ranking so an older exact title is not hidden behind 50 newer description hits.
         const perPage = 50;
         const offers = [];
+        const seenUrls = new Set();
+        const signal = AbortSignal.timeout(timeoutMs);
         let total = 0;
         try {
             for (let offset = 0; ; offset += perPage) {
                 const page = `${base}/api/v1/search?q=${encodeURIComponent(q)}&limit=${perPage}${offset ? `&offset=${offset}` : ''}`;
                 const res = await fetchImpl(page, {
-                    headers: { accept: 'application/json', 'user-agent': 'OpenVibe.Markets' }, signal: AbortSignal.timeout(timeoutMs), redirect: 'error',
+                    headers: { accept: 'application/json', 'user-agent': 'OpenVibe.Markets' }, signal, redirect: 'error',
                 });
                 const body = await res.json().catch(() => null);
                 if (!res.ok || !body || !Array.isArray(body.offers)) return { ok: false, total: 0, results: [], error: `Deals answered ${res.status}.` };
                 if (!offset) total = Number(body.total) || body.offers.length;
                 else if (Number(body.total)) total = Number(body.total);
-                offers.push(...body.offers.map(resultOf).filter((r) => r.title && /^https:\/\//.test(r.url)));
+                for (const offer of body.offers) {
+                    const result = resultOf(offer);
+                    if (!result.title || !/^https:\/\//.test(result.url) || seenUrls.has(result.url)) continue;
+                    seenUrls.add(result.url);
+                    offers.push(result);
+                }
                 if (body.offers.length < perPage || offset + perPage >= total || offset >= 1000) break;
             }
             return { ok: true, total, results: rank(offers, q).slice(0, pageLimit) };

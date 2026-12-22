@@ -59,7 +59,7 @@ const OFFERS = [
         r = await get('/search?q=headphones');
         assert.strictEqual(r.status, 200);
         assert.strictEqual(r.headers.get('x-robots-tag'), 'noindex, follow');
-        assert.match(r.text, /31 deals on OpenVibe Deals, the newest 3 here/);
+        assert.match(r.text, /31 deals on OpenVibe Deals, 3 of them here, best title matches first/);
         assert.match(r.text, /\$149\.99<\/b><s>\$199\.99<\/s><small>as of 3 hours ago<\/small>/, 'a price with its time and the price before');
         assert.match(r.text, /as of Nov 10, 2026/);
         assert.match(r.text, /price not stated/);
