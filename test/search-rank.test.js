@@ -31,14 +31,17 @@ const RANKED = [
     const answers = {
         'desk lamp': OFFERS,
         'table café': [offer('Café table', 'cafe-table'), offer('Stool', 'stool'), offer('Table café', 'table-cafe')],
+        'ring stand': [offer('Replacement Spring Stand', 'spring-stand'), offer('Ring Holder Stand', 'ring-holder'), offer('Ring Stand', 'ring-stand')],
         zenith: [offer('Other one', 'other-1'), offer('Other two', 'other-2')],
     };
     const fake = http.createServer((req, res) => {
         const u = new URL(req.url, 'http://x');
         if (u.pathname !== '/api/v1/search') { res.writeHead(404); return res.end(); }
         const q = u.searchParams.get('q');
+        const all = answers[q] || [];
+        const limit = Math.min(50, Math.max(1, parseInt(u.searchParams.get('limit'), 10) || 20));
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ q, total: (answers[q] || []).length, offers: answers[q] || [] }));
+        res.end(JSON.stringify({ q, total: all.length, offers: all.slice(0, limit) }));
     });
     await new Promise((r) => fake.listen(0, '127.0.0.1', r));
     const deals = createDeals({ baseUrl: `http://127.0.0.1:${fake.address().port}` });
@@ -63,6 +66,17 @@ const RANKED = [
         const order = RANKED.map(([title, url]) => html.indexOf(`class="mk-card-title" href="${url}">${title}<`));
         assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), `the page draws the ranked cards first: ${order}`);
         assert.match(html, /6 deals on OpenVibe Deals/);
+
+        // A phrase only matches whole words: "Spring Stand" is not "ring stand".
+        const ring = await (await fetch(`${base}/api/v1/search?q=ring%20stand`)).json();
+        assert.deepStrictEqual(ring.deals.results.map((x) => x.title), ['Ring Stand', 'Ring Holder Stand', 'Replacement Spring Stand'], 'whole-word phrases and word matches rank ring stand first');
+
+        // Deals caps a page newest first: 24 newer description-only hits must not hide the exact title at rank 25.
+        answers['desk lamp'] = [...Array.from({ length: 24 }, (_, i) => offer(`Desk accessory ${i + 1}`, `newer-${i + 1}`)), offer('Desk Lamp', 'exact-desk-lamp')];
+        const hidden = await (await fetch(`${base}/api/v1/search?q=desk%20lamp`)).json();
+        assert.strictEqual(hidden.deals.results[0].title, 'Desk Lamp', 'ranks the fetched window before the page limit');
+        assert.strictEqual(hidden.deals.results.length, 24, 'still returns the page limit');
+        assert.strictEqual(hidden.deals.total, 25);
 
         const empty = await (await fetch(`${base}/api/v1/search?q=sofa`)).json();
         assert.deepStrictEqual([empty.deals.ok, empty.deals.results.length], [true, 0], 'no matches stays an ordinary empty answer');
