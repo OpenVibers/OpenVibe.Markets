@@ -55,17 +55,25 @@ function createDeals({ baseUrl, fetchImpl = globalThis.fetch, timeoutMs = 5000 }
     async function search(q, { limit = 20 } = {}) {
         if (!base) return { ok: false, total: 0, results: [], error: 'Deals is not connected here.' };
         const pageLimit = Math.min(50, Math.max(1, Math.trunc(limit) || 20));
-        // Deals caps one search answer at 50 and orders it newest first: ask for that whole window, rank
-        // before applying our page limit, then the exact title is not hidden behind 24 newer description hits.
-        const candidates = 50;
+        // Deals caps one search answer at 50 and orders it newest first. Read every matching page (its offset
+        // caps at 1000) before ranking so an older exact title is not hidden behind 50 newer description hits.
+        const perPage = 50;
+        const offers = [];
+        let total = 0;
         try {
-            const res = await fetchImpl(`${base}/api/v1/search?q=${encodeURIComponent(q)}&limit=${candidates}`, {
-                headers: { accept: 'application/json', 'user-agent': 'OpenVibe.Markets' }, signal: AbortSignal.timeout(timeoutMs), redirect: 'error',
-            });
-            const body = await res.json().catch(() => null);
-            if (!res.ok || !body || !Array.isArray(body.offers)) return { ok: false, total: 0, results: [], error: `Deals answered ${res.status}.` };
-            const offers = body.offers.map(resultOf).filter((r) => r.title && /^https:\/\//.test(r.url));
-            return { ok: true, total: Number(body.total) || body.offers.length, results: rank(offers, q).slice(0, pageLimit) };
+            for (let offset = 0; ; offset += perPage) {
+                const page = `${base}/api/v1/search?q=${encodeURIComponent(q)}&limit=${perPage}${offset ? `&offset=${offset}` : ''}`;
+                const res = await fetchImpl(page, {
+                    headers: { accept: 'application/json', 'user-agent': 'OpenVibe.Markets' }, signal: AbortSignal.timeout(timeoutMs), redirect: 'error',
+                });
+                const body = await res.json().catch(() => null);
+                if (!res.ok || !body || !Array.isArray(body.offers)) return { ok: false, total: 0, results: [], error: `Deals answered ${res.status}.` };
+                if (!offset) total = Number(body.total) || body.offers.length;
+                else if (Number(body.total)) total = Number(body.total);
+                offers.push(...body.offers.map(resultOf).filter((r) => r.title && /^https:\/\//.test(r.url)));
+                if (body.offers.length < perPage || offset + perPage >= total || offset >= 1000) break;
+            }
+            return { ok: true, total, results: rank(offers, q).slice(0, pageLimit) };
         } catch (err) {
             return { ok: false, total: 0, results: [], error: err && err.name === 'TimeoutError' ? 'Deals did not answer in time.' : 'Deals could not be reached.' };
         }

@@ -40,8 +40,9 @@ const RANKED = [
         const q = u.searchParams.get('q');
         const all = answers[q] || [];
         const limit = Math.min(50, Math.max(1, parseInt(u.searchParams.get('limit'), 10) || 20));
+        const offset = Math.max(0, parseInt(u.searchParams.get('offset'), 10) || 0);
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ q, total: all.length, offers: all.slice(0, limit) }));
+        res.end(JSON.stringify({ q, total: all.length, offers: all.slice(offset, offset + limit) }));
     });
     await new Promise((r) => fake.listen(0, '127.0.0.1', r));
     const deals = createDeals({ baseUrl: `http://127.0.0.1:${fake.address().port}` });
@@ -71,12 +72,15 @@ const RANKED = [
         const ring = await (await fetch(`${base}/api/v1/search?q=ring%20stand`)).json();
         assert.deepStrictEqual(ring.deals.results.map((x) => x.title), ['Ring Stand', 'Ring Holder Stand', 'Replacement Spring Stand'], 'whole-word phrases and word matches rank ring stand first');
 
-        // Deals caps a page newest first: 24 newer description-only hits must not hide the exact title at rank 25.
-        answers['desk lamp'] = [...Array.from({ length: 24 }, (_, i) => offer(`Desk accessory ${i + 1}`, `newer-${i + 1}`)), offer('Desk Lamp', 'exact-desk-lamp')];
-        const hidden = await (await fetch(`${base}/api/v1/search?q=desk%20lamp`)).json();
-        assert.strictEqual(hidden.deals.results[0].title, 'Desk Lamp', 'ranks the fetched window before the page limit');
-        assert.strictEqual(hidden.deals.results.length, 24, 'still returns the page limit');
-        assert.strictEqual(hidden.deals.total, 25);
+        // Deals caps a page newest first: even an exact title beyond the first 50 hits (51st or 101st) must
+        // be found and ranked first, with the truthful total and page limit.
+        for (const newer of [24, 50, 100]) {
+            answers['desk lamp'] = [...Array.from({ length: newer }, (_, i) => offer(`Desk accessory ${i + 1}`, `newer-${i + 1}`)), offer('Desk Lamp', 'exact-desk-lamp')];
+            const hidden = await (await fetch(`${base}/api/v1/search?q=desk%20lamp`)).json();
+            assert.strictEqual(hidden.deals.results[0].title, 'Desk Lamp', `ranks the matching pages before the page limit (${newer + 1} hits)`);
+            assert.strictEqual(hidden.deals.results.length, 24, 'still returns the page limit');
+            assert.strictEqual(hidden.deals.total, newer + 1, 'keeps the truthful total');
+        }
 
         const empty = await (await fetch(`${base}/api/v1/search?q=sofa`)).json();
         assert.deepStrictEqual([empty.deals.ok, empty.deals.results.length], [true, 0], 'no matches stays an ordinary empty answer');
