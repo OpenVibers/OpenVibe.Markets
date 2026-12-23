@@ -31,19 +31,33 @@ function rank(results, query) {
     }).sort((a, b) => b.score - a.score || a.index - b.index).map((x) => x.result);
 }
 
+/** Every word of the query is in the title, whole or as rank()'s prefix (a plural): the compare page counts only these. */
+function titleHasAll(title, query) {
+    const words = fold(query).split(' ').filter(Boolean);
+    const titleWords = fold(title).split(' ').filter(Boolean);
+    return words.length > 0 && words.every((word) => titleWords.includes(word) || (word.length > 2 && titleWords.some((t) => t.startsWith(word))));
+}
+
 function resultOf(o) {
     const obs = o.latest_observation || {};
     const feed = o.feed || {};
     const price = feed.price ? Number(feed.price.amount) : (obs.price != null ? Number(obs.price) : NaN);
     const thumb = feed.media && feed.media.thumb;
+    const currency = take(feed.price && feed.price.currency) || take(obs.currency);
+    // Shipping is stated in the observation's currency; one in another currency, or none, is "not stated" (never free).
+    const shipping = obs.shipping != null && obs.shipping !== '' && obs.currency === currency ? Number(obs.shipping) : NaN;
     return {
         title: String(o.title || '').slice(0, 200),
         url: String(o.url || ''),
         store: take(feed.store) || take(o.store && (o.store.name || o.store.domain)) || take(o.seller),
         price: Number.isFinite(price) ? price : null,
         was: Number.isFinite(Number(feed.was)) && feed.was != null ? Number(feed.was) : null,
-        currency: take(feed.price && feed.price.currency) || take(obs.currency),
+        currency,
+        shipping: Number.isFinite(shipping) && shipping >= 0 ? shipping : null,
+        shipping_note: typeof obs.shipping_note === 'string' && obs.shipping_note ? obs.shipping_note.slice(0, 120) : null,
         observed_at: take(obs.observed_at),
+        // Deals' own word on whether the price still holds ('fresh', 'stale'); null when it said none.
+        freshness: o.freshness && typeof o.freshness.state === 'string' ? o.freshness.state : null,
         condition: take(obs.condition),
         image: typeof thumb === 'string' && /^https:\/\//.test(thumb) ? thumb : null,
         source: 'OpenVibe Deals',
@@ -88,4 +102,4 @@ function createDeals({ baseUrl, fetchImpl = globalThis.fetch, timeoutMs = 5000 }
     return { search };
 }
 
-module.exports = { createDeals, resultOf };
+module.exports = { createDeals, resultOf, titleHasAll };

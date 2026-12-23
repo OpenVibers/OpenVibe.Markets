@@ -21,5 +21,6 @@ const auth = env.OV_OAUTH_CLIENT_ID && env.OV_OAUTH_CLIENT_SECRET ? createSsoCli
     secureCookies: env.NODE_ENV === 'production',
 }) : null;
 if (!auth) console.warn('[markets] no OAuth client: sign-in is off');
-const server = createApp({ deals, vision, auth }).listen(port, env.HOST || '127.0.0.1', () => console.log(`[markets] listening on ${env.HOST || '127.0.0.1'}:${port}`));
+// New, used or repair (plan card 102): a pilot, off unless MARKETS_COMPARE=1.
+const server = createApp({ deals, vision, auth, comparePilot: env.MARKETS_COMPARE === '1' }).listen(port, env.HOST || '127.0.0.1', () => console.log(`[markets] listening on ${env.HOST || '127.0.0.1'}:${port}`));
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
