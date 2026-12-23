@@ -16,7 +16,7 @@ const express = require('express');
 const path = require('node:path');
 const v = require('./views');
 const { linksFor } = require('./elsewhere');
-const { compare, parseQuote } = require('./compare');
+const { compare, parseQuote, currencyOf } = require('./compare');
 
 const clean = (q) => String(q || '').replace(/\s+/g, ' ').trim().slice(0, 100);
 
@@ -151,12 +151,16 @@ curl -fsS -H "Accept: text/markdown" "${SITE}/" | head -20
     // New, used or repair (plan card 102): a pilot, off unless MARKETS_COMPARE=1. GET shows what Deals has seen; POST adds
     // the person's repair quote, which is only rendered back (no-store, never in a URL, a log or a store).
     if (comparePilot) {
-        const showCompare = async (req, res, q, quote) => {
+        // quoteCurrency: the currency the form asked the quote in (its hidden `cur`), so a quote typed "in EUR" stays in
+        // EUR even when Deals fails or answers in another currency on the post; null when the form named none.
+        const showCompare = async (req, res, q, quote, quoteCurrency = null) => {
             const parsed = parseQuote(quote);
-            const found = await deals.search(q, { limit: 50 });
-            const cmp = compare(found, q, { repair: parsed.amount });
+            // Every matching offer, not the first 50 ranked: the cheapest may be past them.
+            const found = await deals.search(q, { all: true });
+            const t = now();
+            const cmp = compare(found, q, { repair: parsed.amount, repairCurrency: quoteCurrency, now: t });
             res.set({ 'X-Robots-Tag': 'noindex, follow', Vary: 'Accept' }).status(parsed.ok ? 200 : 422)
-                .send(v.comparePage({ q, cmp, now: now(), quoteError: !parsed.ok, quote: parsed.ok ? '' : String(quote).slice(0, 12) }));
+                .send(v.comparePage({ q, cmp, now: t, quoteError: !parsed.ok, quote: parsed.ok ? '' : String(quote).slice(0, 12), quoteCurrency: currencyOf(quoteCurrency) }));
         };
         app.get('/compare', handle(async (req, res) => {
             const q = clean(req.query.q);
@@ -170,7 +174,7 @@ curl -fsS -H "Accept: text/markdown" "${SITE}/" | head -20
             if (site && site !== 'same-origin') return res.status(403).send(v.page({ title: 'Not from here', robots: 'noindex', body: '<p class="mk-empty">A quote must come from openvibe.markets itself. <a href="/">Search</a>.</p>' }));
             const q = clean(req.body && req.body.q);
             if (!q) return res.redirect(303, '/');
-            return showCompare(req, res, q, req.body.repair);
+            return showCompare(req, res, q, req.body.repair, req.body.cur);
         }));
     }
     // Search by photo (v0.2): Vision names it, Markets searches the words. Nothing of the photo is kept here.

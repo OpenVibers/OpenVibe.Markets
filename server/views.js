@@ -115,8 +115,12 @@ function compareCard(o, cur, now) {
     let body;
     if (o.state === 'unknown') body = '<p class="mk-cmp-cost">Not known</p><ul class="mk-cmp-notes"><li>Could not check OpenVibe Deals, so this is not "none seen".</li></ul>';
     else if (o.kind === 'repair') {
+        // The quote in the currency its form named, never the offers' or a default: without one it is a bare amount.
+        const amount = o.currency ? esc(money(o.amount, o.currency)) : esc(Number(o.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        const which = !o.currency ? '<li>Currency not stated.</li>'
+            : cur && cur !== o.currency ? `<li>In ${esc(o.currency)}; the offers are in ${esc(cur)}. Not converted.</li>` : '';
         body = o.state === 'yours'
-            ? `<p class="mk-cmp-cost">${m(o.amount)}</p><ul class="mk-cmp-notes"><li>Your quote, as you typed it. Not checked.</li><li>Markets does not keep it.</li></ul>`
+            ? `<p class="mk-cmp-cost">${amount}</p><ul class="mk-cmp-notes"><li>Your quote, as you typed it. Not checked.</li>${which}<li>Markets does not keep it.</li></ul>`
             : '<p class="mk-cmp-cost">No quote yet</p><ul class="mk-cmp-notes"><li>Markets has no repair prices. Ask a repair shop for a written quote, parts and labor, and add it below.</li></ul>';
     } else if (o.state === 'none') body = '<p class="mk-cmp-cost">None seen</p><ul class="mk-cmp-notes"><li>No offer on OpenVibe Deals with these words and this condition.</li></ul>';
     else {
@@ -135,18 +139,20 @@ function compareCard(o, cur, now) {
 }
 
 /** The compare page (pilot, MARKETS_COMPARE): new, used and repair side by side. It shows; it never buys, sells or lends. */
-function comparePage({ q, cmp, now = Date.now(), quoteError = false, quote = '' }) {
+function comparePage({ q, cmp, now = Date.now(), quoteError = false, quote = '', quoteCurrency = null }) {
     const l = cmp.left;
+    // The quote is asked in the offers' currency, or the one it was asked in before when Deals names none now.
+    const formCurrency = cmp.currency || quoteCurrency;
     const out = [l.words && `${l.words} with other words in the title`, l.condition && `${l.condition} with no condition stated, or damaged`,
-        l.price && `${l.price} with no price`, l.currency && `${l.currency} in another currency`].filter(Boolean);
+        l.gone && `${l.gone} sold out or no longer sold`, l.price && `${l.price} with no price`, l.currency && `${l.currency} in another currency`].filter(Boolean);
     return page({
         title: `New, used or repair: ${q}`, description: `What OpenVibe Deals has seen for “${q}”, new and used, beside your own repair quote.`, path: `/compare?q=${encodeURIComponent(q)}`, robots: 'noindex, follow', body: `
 <header class="mk-head"><h1 class="mk-results-h">New, used or repair: “${esc(q)}”</h1>
 <p class="mk-note">What OpenVibe Deals has seen, side by side. A pilot: it is not advice, and nothing here buys, sells or lends.</p>
 ${cmp.ok ? '' : `<p class="mk-error" role="alert">${esc(cmp.error)} New and used are not known right now.</p>`}</header>
 <ul class="mk-cmp">${cmp.options.map((o) => compareCard(o, cmp.currency, now)).join('')}</ul>
-<form class="mk-cmp-quote" method="post" action="/compare"><input type="hidden" name="q" value="${esc(q)}">
-<label for="mk-quote">Repair quote${cmp.currency ? ` in ${esc(cmp.currency)}` : ''}, parts and labor</label>
+<form class="mk-cmp-quote" method="post" action="/compare"><input type="hidden" name="q" value="${esc(q)}">${formCurrency ? `<input type="hidden" name="cur" value="${esc(formCurrency)}">` : ''}
+<label for="mk-quote">Repair quote${formCurrency ? ` in ${esc(formCurrency)}` : ''}, parts and labor</label>
 <span class="mk-cmp-row"><input id="mk-quote" name="repair" inputmode="decimal" maxlength="12" autocomplete="off" value="${esc(quote)}"${quoteError ? ' aria-invalid="true" aria-describedby="mk-quote-err"' : ''}>
 <button class="mk-btn mk-btn--primary" type="submit">Compare</button></span>
 ${quoteError ? '<span class="mk-error" id="mk-quote-err" role="alert">Type an amount, like 120 or 89.50.</span>' : '<small>Optional. Sent once to show it here; not kept.</small>'}</form>

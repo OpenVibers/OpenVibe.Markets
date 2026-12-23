@@ -4,7 +4,7 @@
  * catalogue"). GET {DEALS_URL}/api/v1/search (Deals #380): every offer with its latest observation, a price only "as of"
  * its time. Deals down or slow is said plainly; the marketplaces' links still work.
  *
- *   createDeals({ baseUrl, fetchImpl, timeoutMs }) → { search(q, { limit }) → { ok, total, results, error? } }
+ *   createDeals({ baseUrl, fetchImpl, timeoutMs }) → { search(q, { limit, all }) → { ok, total, results, error? } }
  *   results: [{ title, url, store, price, currency, observed_at, source, image }]
  */
 const take = (v) => (v == null ? null : v);
@@ -59,6 +59,10 @@ function resultOf(o) {
         // Deals' own word on whether the price still holds ('fresh', 'stale'); null when it said none.
         freshness: o.freshness && typeof o.freshness.state === 'string' ? o.freshness.state : null,
         condition: take(obs.condition),
+        // Whether it can still be bought, as Deals states it (null when it said nothing: an older Deals, or not stated).
+        availability: typeof obs.availability === 'string' ? obs.availability : null,
+        status: typeof o.status === 'string' ? o.status : null,
+        expires_at: take(o.expires_at),
         image: typeof thumb === 'string' && /^https:\/\//.test(thumb) ? thumb : null,
         source: 'OpenVibe Deals',
     };
@@ -66,7 +70,8 @@ function resultOf(o) {
 
 function createDeals({ baseUrl, fetchImpl = globalThis.fetch, timeoutMs = 5000 } = {}) {
     const base = String(baseUrl || '').replace(/\/+$/, '');
-    async function search(q, { limit = 20 } = {}) {
+    // all: every matching offer read (ranked), not the first `limit`: the compare page's "cheapest" must see them all.
+    async function search(q, { limit = 20, all = false } = {}) {
         if (!base) return { ok: false, total: 0, results: [], error: 'Deals is not connected here.' };
         const pageLimit = Math.min(50, Math.max(1, Math.trunc(limit) || 20));
         // Deals caps one search answer at 50 and orders it newest first. Read every matching page (its offset
@@ -94,7 +99,7 @@ function createDeals({ baseUrl, fetchImpl = globalThis.fetch, timeoutMs = 5000 }
                 }
                 if (body.offers.length < perPage || offset + perPage >= total || offset >= 1000) break;
             }
-            return { ok: true, total, results: rank(offers, q).slice(0, pageLimit) };
+            return { ok: true, total, results: all ? rank(offers, q) : rank(offers, q).slice(0, pageLimit) };
         } catch (err) {
             return { ok: false, total: 0, results: [], error: err && err.name === 'TimeoutError' ? 'Deals did not answer in time.' : 'Deals could not be reached.' };
         }

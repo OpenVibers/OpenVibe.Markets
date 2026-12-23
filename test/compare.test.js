@@ -13,9 +13,9 @@ const { parseQuote } = require('../server/compare');
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const at = '2026-12-23T09:00:00Z';
-const offer = (title, slug, amount, condition, { currency = 'USD', shipping, freshness = 'fresh', store = 'Shop A' } = {}) => ({
-    title, url: `https://openvibe.deals/d/${slug}`,
-    latest_observation: { observed_at: at, currency, condition, ...(shipping !== undefined ? { shipping } : {}) },
+const offer = (title, slug, amount, condition, { currency = 'USD', shipping, freshness = 'fresh', store = 'Shop A', availability, status, expires_at } = {}) => ({
+    title, url: `https://openvibe.deals/d/${slug}`, ...(status ? { status } : {}), ...(expires_at ? { expires_at } : {}),
+    latest_observation: { observed_at: at, currency, condition, ...(shipping !== undefined ? { shipping } : {}), ...(availability ? { availability } : {}) },
     feed: { price: { amount, currency }, store }, ...(freshness ? { freshness: { state: freshness } } : {}),
 });
 const LAMPS = [
@@ -31,11 +31,30 @@ const LAMPS = [
     offer('Desk lamp in euros', 'eur-1', 1, 'used', { currency: 'EUR', shipping: '1.00' }),
 ];
 
+// Offers that can no longer be bought (Deals' sold out, out of stock, discontinued; not active; past their stated end
+// before Deals' expiry job ran) are no cost, however cheap; an older Deals that states none of it is kept.
+const PHONES = [
+    offer('Phone X sold out', 'p-so', 5, 'new', { availability: 'sold_out' }),
+    offer('Phone X out of stock', 'p-oos', 6, 'new', { availability: 'out_of_stock' }),
+    offer('Phone X discontinued', 'p-dis', 7, 'used', { availability: 'discontinued' }),
+    offer('Phone X ended an hour ago', 'p-end', 8, 'new', { expires_at: '2026-12-23T11:00:00Z' }),
+    offer('Phone X expired', 'p-exp', 9, 'new', { status: 'expired' }),
+    offer('Phone X in stock', 'p-ok', 400, 'new', { availability: 'in_stock', status: 'active', expires_at: '2026-12-24T12:00:00Z' }),
+    offer('Phone X, nothing stated', 'p-old', 450, 'new'),
+    offer('Phone X refurbished, limited', 'p-ref', 250, 'refurbished', { availability: 'limited' }),
+];
+// Sixty matching offers in Deals' newest-first order, the cheapest the oldest (past the first 50 ranked).
+const MANY = Array.from({ length: 60 }, (_, i) => offer(`Widget model ${i}`, `w-${i}`, i === 59 ? 1 : 100 + i, 'new'));
+const SETS = { 'desk lamp': LAMPS, 'phone x': PHONES, widget: MANY, 'euro lamp': [offer('Euro lamp', 'e-1', 50, 'new', { currency: 'EUR' })] };
+
 (async () => {
     const fake = http.createServer((req, res) => {
-        const q = new URL(req.url, 'http://x').searchParams.get('q');
+        const u = new URL(req.url, 'http://x');
+        const q = u.searchParams.get('q');
         if (q === 'boom') { res.writeHead(500, { 'content-type': 'application/json' }); return res.end('{}'); }
-        const send = () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ q, total: q === 'desk lamp' ? LAMPS.length : 0, offers: q === 'desk lamp' ? LAMPS : [] })); };
+        const all = SETS[q] || [];
+        const from = Number(u.searchParams.get('offset')) || 0, per = Number(u.searchParams.get('limit')) || 20;
+        const send = () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ q, total: all.length, offers: all.slice(from, from + per) })); };
         if (q === 'slow') return setTimeout(send, 800);
         return send();
     });
@@ -49,7 +68,8 @@ const LAMPS = [
         const base = `http://127.0.0.1:${s.address().port}`;
         return (p, init = {}) => fetch(base + p, { redirect: 'manual', ...init }).then(async (r) => ({ status: r.status, headers: r.headers, text: await r.text() }));
     };
-    const post = (q, repair, site = 'same-origin') => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': site }, body: new URLSearchParams({ q, repair }).toString() });
+    // cur: the currency the quote form named (its hidden field); the desk lamp page names USD.
+    const post = (q, repair, site = 'same-origin', cur = 'USD') => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': site }, body: new URLSearchParams({ q, repair, ...(cur ? { cur } : {}) }).toString() });
     const card = (html, title) => { const m = new RegExp(`<li class="mk-cmp-card" data-state="(\\w+)"><h2>${title}</h2>([\\s\\S]*?)</li>(?=<li class="mk-cmp-card"|</ul>)`).exec(html); assert.ok(m, `a "${title}" card`); return { state: m[1], html: m[2] }; };
     try {
         // Off by default: no page, no link to it.
@@ -84,7 +104,18 @@ const LAMPS = [
         // Shows only: no buying, selling, listing or lending, and no Finance handoff from this page.
         assert.doesNotMatch(r.text, /openvibe\.finance|checkout|add to cart|buy now|apply|loan/i);
         assert.deepStrictEqual([...r.text.matchAll(/<form [^>]*action="([^"]+)"/g)].map((m) => m[1]).filter((a) => a !== '/search'), ['/compare']);
-        assert.match(r.text, /<form class="mk-cmp-quote" method="post" action="\/compare">/);
+        assert.match(r.text, /<form class="mk-cmp-quote" method="post" action="\/compare"><input type="hidden" name="q" value="desk lamp"><input type="hidden" name="cur" value="USD">/);
+
+        // Sold out, out of stock, discontinued, not active or past its end: never "the cheapest", and counted as left out.
+        r = await get('/compare?q=phone%20x');
+        const phone = card(r.text, 'Buy new');
+        assert.match(phone.html, /<p class="mk-cmp-cost">From \$400\.00<\/p>/, 'the cheapest new one that can still be bought');
+        assert.match(phone.html, /2 offers seen, up to \$450\.00\./);
+        assert.match(card(r.text, 'Buy used or refurbished').html, /From \$250\.00[\s\S]*Only one offer seen\./);
+        assert.match(r.text, /Left out: 5 sold out or no longer sold\./);
+        // Every matching offer counts, not the first 50: the cheapest is the 60th.
+        r = await get('/compare?q=widget');
+        assert.match(card(r.text, 'Buy new').html, /<p class="mk-cmp-cost">From \$1\.00<\/p>[\s\S]*60 offers seen, up to \$158\.00\./);
 
         // The repair quote: posted, shown, not kept, never put in a link.
         r = await get('/compare', post('desk lamp', '$1,200.50'));
@@ -102,6 +133,21 @@ const LAMPS = [
         assert.strictEqual(r.status, 422);
         assert.match(r.text, /aria-invalid="true"[\s\S]*Type an amount, like 120 or 89\.50\./);
         assert.strictEqual((await get('/compare', post('desk lamp', '120', 'cross-site'))).status, 403);
+
+        // The quote stays in the currency its form named: "in EUR" is never shown in dollars, even when Deals fails on the
+        // post or answers in another currency; a form that named none gives a bare amount, never an assumed "$".
+        assert.match((await get('/compare?q=euro%20lamp')).text, /<input type="hidden" name="cur" value="EUR">\s*<label for="mk-quote">Repair quote in EUR, parts and labor/);
+        r = await get('/compare', post('boom', '120', 'same-origin', 'EUR'));
+        assert.match(card(r.text, 'Repair yours').html, /<p class="mk-cmp-cost">€120\.00<\/p>/);
+        assert.match(r.text, /<input type="hidden" name="cur" value="EUR">\s*<label for="mk-quote">Repair quote in EUR,/, 'asked again in EUR');
+        r = await get('/compare', post('desk lamp', '75', 'same-origin', 'EUR'));
+        assert.match(card(r.text, 'Repair yours').html, /€75\.00<\/p>[\s\S]*In EUR; the offers are in USD\. Not converted\./);
+        for (const cur of ['', 'usd', '<b>']) {
+            r = await get('/compare', post('boom', '120', 'same-origin', cur));
+            const yours = card(r.text, 'Repair yours').html;
+            assert.match(yours, /<p class="mk-cmp-cost">120\.00<\/p>[\s\S]*Currency not stated\./, `cur=${cur}`);
+            assert.doesNotMatch(r.text, /\$120|name="cur"/);
+        }
 
         // Deals failing or late is "not known", never "none seen".
         for (const q of ['boom', 'slow']) {

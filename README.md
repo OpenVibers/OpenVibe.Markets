@@ -21,7 +21,9 @@ Every marketplace, one search: **https://openvibe.markets** (plan §L.1).
 - **New, used or repair (a pilot, off unless `MARKETS_COMPARE=1`).** `/compare?q=` puts the cheapest new and used or
   refurbished offer Deals has seen beside the person's own repair quote: each cost with its parts (price + stated
   shipping), store, source and time, and what is not known (shipping not stated, a price that may have changed, one offer
-  only, Deals not answering). The quote is posted once and not kept. It buys, sells, lists and lends nothing.
+  only, Deals not answering). Every matching offer counts; one sold out, out of stock, discontinued or past its end does
+  not. The quote is posted once, shown in the currency its form named, and not kept. It buys, sells, lists and lends
+  nothing.
 - `GET /api/v1/search?q=` answers `{ q, deals: { ok, total, results }, elsewhere: [{ name, kind, url }] }`.
 
 Next (plan §L.1's order): eBay and Best Buy through their APIs (keys), affiliate feeds, Compare
