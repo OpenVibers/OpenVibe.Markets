@@ -82,3 +82,24 @@ html[data-ov-motion="off"] .mk-photo.is-busy .mk-photo-said { animation: none; }
 
 /* Task 88 (12-16): the visible Search by photo label shows focus on its hidden input (#977, #2086). */
 .mk-photo-btn:focus-within { outline: 2px solid var(--accent, #3b82f6); outline-offset: 2px; }
+
+/* New, used or repair (plan card 102, the MARKETS_COMPARE pilot): one column on a phone, three side by side on a desk. */
+.mk-to-compare { margin: 10px 0 0; }
+.mk-to-compare a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--accent, #5b8cff); }
+.mk-cmp { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.mk-cmp-card { min-width: 0; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border, #1f2937); background: var(--bg-card, transparent); overflow-wrap: anywhere; }
+.mk-cmp-card[data-state="unknown"] { border-style: dashed; }
+.mk-cmp-cost { margin: 0; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mk-cmp-parts, .mk-cmp-src { margin: 4px 0 0; color: var(--text-secondary, #9aa4b2); font-size: 14px; line-height: 1.45; }
+.mk-cmp-src { display: grid; }
+.mk-cmp-src > span:first-child { padding: 12px 0 4px; }
+/* Inline padding: a 44 px tall target without moving the line. */
+.mk-cmp-src a { padding: 12px 0; color: var(--accent, #5b8cff); }
+.mk-cmp-notes { margin: 8px 0 0; padding-left: 18px; color: var(--text-secondary, #9aa4b2); font-size: 14px; line-height: 1.5; }
+.mk-cmp-quote { display: grid; gap: 6px; margin: 18px 0 0; max-width: 520px; }
+.mk-cmp-quote label { font-weight: 600; }
+.mk-cmp-quote small { color: var(--text-secondary, #9aa4b2); }
+.mk-cmp-row { display: flex; gap: 8px; }
+.mk-cmp-row input { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--border, #1f2937);
+    background: var(--bg-card, transparent); color: var(--text-primary, #e8ecf3); font: inherit; font-size: 16px; }
+.mk-cmp-row input:focus-visible { outline: 2px solid var(--accent, #5b8cff); outline-offset: 2px; }

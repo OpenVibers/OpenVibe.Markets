@@ -83,7 +83,7 @@ ${error ? `<p class="mk-error" role="alert">${esc(error)}</p>` : ''}${searchForm
 </ul>` });
 }
 
-function results({ q, deals, links, now = Date.now(), fromPhoto = false }) {
+function results({ q, deals, links, now = Date.now(), fromPhoto = false, compare = false }) {
     // A deal without a picture takes the whole width: no empty square.
     const card = (r) => `<li class="mk-card${r.image ? '' : ' mk-card--text'}">${r.image ? `<img class="mk-card-img" src="${esc(r.image)}" alt="" loading="lazy" width="72" height="72">` : ''}
 <span class="mk-card-body"><a class="mk-card-title" href="${esc(r.url)}">${esc(r.title)}</a>
@@ -97,6 +97,7 @@ function results({ q, deals, links, now = Date.now(), fromPhoto = false }) {
     return page({
         title: `${q}: OpenVibe Deals and marketplace links`, description: `OpenVibe Deals results for “${q}”; other marketplaces open their own search with these words.`, path: `/search?q=${encodeURIComponent(q)}`, robots: 'noindex, follow', body: `
 <header class="mk-head"><h1 class="mk-results-h">“${esc(q)}” on OpenVibe Deals</h1>${searchForm(q)}${fromPhoto ? `<p class="mk-from-photo">From your photo: <b>${esc(q)}</b>. Not quite it? Change the words above.</p>` : ''}
+${compare ? `<p class="mk-to-compare"><a href="/compare?q=${encodeURIComponent(q)}">New, used or repair? Compare the costs</a></p>` : ''}
 <p class="mk-note mk-search-note">Results below are OpenVibe Deals' offers. The marketplaces under “Also search” open in a new tab with your words filled in; Markets does not index their listings.</p>
 ${links.length ? `<nav class="mk-jump" aria-label="Search it on other marketplaces"><span>Also search</span>${links.slice(0, 4).map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>`).join('')}<a class="mk-jump-all" href="#mk-else-h">All ${links.length}</a></nav>` : ''}</header>
 <section class="mk-sec" aria-labelledby="mk-deals-h"><h2 id="mk-deals-h">Deals from OpenVibe Deals</h2>${found}
@@ -106,4 +107,68 @@ ${links.length ? `<nav class="mk-jump" aria-label="Search it on other marketplac
 <p class="mk-note">These open each marketplace's own search with your words in it. Markets does not fetch from them or know what you do there; as a permitted feed comes for one, its listings join the results above.</p></section>` });
 }
 
-module.exports = { page, home, results, esc, money, asOf, DESCRIPTION };
+/** A count in the page's one form, 1,051. */
+const count = (n) => esc(Number(n).toLocaleString('en-US'));
+
+const TITLES = { new: 'Buy new', used: 'Buy used or refurbished', repair: 'Repair yours' };
+
+/** One option: its cost, where each part of it came from, and what is not known (a pilot: plan card 102). */
+function compareCard(o, cur, now, partial) {
+    const m = (n) => esc(money(n, cur || 'USD'));
+    // Deals' offset cap stopped the read: what is shown is over the newest offers read, never all of them.
+    const notAll = o.partial && partial ? `Only the newest ${count(partial.read)} of ${count(partial.total)} offers were read; the rest were not, and one of them may cost less.` : '';
+    let body;
+    if (o.state === 'unknown') body = '<p class="mk-cmp-cost">Not known</p><ul class="mk-cmp-notes"><li>Could not check OpenVibe Deals, so this is not "none seen".</li></ul>';
+    else if (o.kind === 'repair') {
+        // The quote in the currency its form named, never the offers' or a default: without one it is a bare amount.
+        const amount = o.currency ? esc(money(o.amount, o.currency)) : esc(Number(o.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        const which = !o.currency ? '<li>Currency not stated.</li>'
+            : cur && cur !== o.currency ? `<li>In ${esc(o.currency)}; the offers are in ${esc(cur)}. Not converted.</li>` : '';
+        body = o.state === 'yours'
+            ? `<p class="mk-cmp-cost">${amount}</p><ul class="mk-cmp-notes"><li>Your quote, as you typed it. Not checked.</li>${which}<li>Markets does not keep it.</li></ul>`
+            : '<p class="mk-cmp-cost">No quote yet</p><ul class="mk-cmp-notes"><li>Markets has no repair prices. Ask a repair shop for a written quote, parts and labor, and add it below.</li></ul>';
+    } else if (o.state === 'none') {
+        body = notAll
+            ? `<p class="mk-cmp-cost">None seen in the offers read</p><ul class="mk-cmp-notes"><li>${notAll}</li></ul>`
+            : '<p class="mk-cmp-cost">None seen</p><ul class="mk-cmp-notes"><li>No offer on OpenVibe Deals with these words and this condition.</li></ul>';
+    }
+    else {
+        const parts = o.shipping != null ? `${m(o.price)} price + ${m(o.shipping)} shipping` : `${m(o.price)} price, shipping not stated${o.shippingNote ? ` (“${esc(o.shippingNote)}”)` : ''}`;
+        const notes = [
+            notAll,
+            o.count === 1 ? 'Only one offer seen.' : `${o.count} offers seen, up to ${m(o.high)}.`,
+            o.shipping == null ? 'Shipping not counted: the offer did not state it.' : '',
+            o.fresh ? '' : 'This price may have changed since it was seen.',
+            'Before tax. Words matched, not checked to be the same model.',
+        ].filter(Boolean);
+        body = `<p class="mk-cmp-cost">${o.shipping == null ? 'From ' : ''}${m(o.cost)}</p><p class="mk-cmp-parts">${parts}</p>
+<p class="mk-cmp-src"><span>Seen at <a href="${esc(o.url)}" rel="nofollow noopener noreferrer">${esc(o.store || 'a store')}</a></span><span>${esc(o.source)} · ${esc(asOf(o.observed_at, now))}</span></p>
+<ul class="mk-cmp-notes">${notes.map((n) => `<li>${n}</li>`).join('')}</ul>`;
+    }
+    return `<li class="mk-cmp-card" data-state="${esc(o.state)}"><h2>${TITLES[o.kind]}</h2>${body}</li>`;
+}
+
+/** The compare page (pilot, MARKETS_COMPARE): new, used and repair side by side. It shows; it never buys, sells or lends. */
+function comparePage({ q, cmp, now = Date.now(), quoteError = false, quote = '', quoteCurrency = null }) {
+    const l = cmp.left;
+    // The quote is asked in the offers' currency, or the one it was asked in before when Deals names none now.
+    const formCurrency = cmp.currency || quoteCurrency;
+    const out = [l.words && `${l.words} with other words in the title`, l.condition && `${l.condition} with no condition stated, or damaged`,
+        l.gone && `${l.gone} sold out or no longer sold`, l.price && `${l.price} with no price`, l.currency && `${l.currency} in another currency`].filter(Boolean);
+    return page({
+        title: `New, used or repair: ${q}`, description: `What OpenVibe Deals has seen for “${q}”, new and used, beside your own repair quote.`, path: `/compare?q=${encodeURIComponent(q)}`, robots: 'noindex, follow', body: `
+<header class="mk-head"><h1 class="mk-results-h">New, used or repair: “${esc(q)}”</h1>
+<p class="mk-note">What OpenVibe Deals has seen, side by side. A pilot: it is not advice, and nothing here buys, sells or lends.</p>
+${cmp.ok ? '' : `<p class="mk-error" role="alert">${esc(cmp.error)} New and used are not known right now.</p>`}
+${cmp.ok && cmp.partial ? `<p class="mk-note mk-cmp-partial" role="status">OpenVibe Deals has ${count(cmp.partial.total)} offers for these words; Markets could read only the newest ${count(cmp.partial.read)} of them (Deals' limit). The lowest costs below are among those, not all ${count(cmp.partial.total)}.</p>` : ''}</header>
+<ul class="mk-cmp">${cmp.options.map((o) => compareCard(o, cmp.currency, now, cmp.ok ? cmp.partial : null)).join('')}</ul>
+<form class="mk-cmp-quote" method="post" action="/compare"><input type="hidden" name="q" value="${esc(q)}">${formCurrency ? `<input type="hidden" name="cur" value="${esc(formCurrency)}">` : ''}
+<label for="mk-quote">Repair quote${formCurrency ? ` in ${esc(formCurrency)}` : ''}, parts and labor</label>
+<span class="mk-cmp-row"><input id="mk-quote" name="repair" inputmode="decimal" maxlength="12" autocomplete="off" value="${esc(quote)}"${quoteError ? ' aria-invalid="true" aria-describedby="mk-quote-err"' : ''}>
+<button class="mk-btn mk-btn--primary" type="submit">Compare</button></span>
+${quoteError ? '<span class="mk-error" id="mk-quote-err" role="alert">Type an amount, like 120 or 89.50.</span>' : '<small>Optional. Sent once to show it here; not kept.</small>'}</form>
+<p class="mk-note">${cmp.ok ? `Counted: ${cmp.partial ? `of the newest ${count(cmp.partial.read)} offers read, those` : 'offers'} whose title has all your words and that say new, used or refurbished${cmp.currency ? `, in ${esc(cmp.currency)}` : ''}.${out.length ? ` Left out: ${esc(out.join(', '))}.` : ''}` : ''}
+<a href="/search?q=${encodeURIComponent(q)}">Back to the results</a></p>` });
+}
+
+module.exports = { page, home, results, comparePage, esc, money, asOf, DESCRIPTION };
