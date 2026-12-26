@@ -45,7 +45,11 @@ const PHONES = [
 ];
 // Sixty matching offers in Deals' newest-first order, the cheapest the oldest (past the first 50 ranked).
 const MANY = Array.from({ length: 60 }, (_, i) => offer(`Widget model ${i}`, `w-${i}`, i === 59 ? 1 : 100 + i, 'new'));
-const SETS = { 'desk lamp': LAMPS, 'phone x': PHONES, widget: MANY, 'euro lamp': [offer('Euro lamp', 'e-1', 50, 'new', { currency: 'EUR' })] };
+// beyond-offset-cap: Deals clamps ?offset= to 1000, so 1050 offers is all Markets can read. 1051 new gadgets, the cheapest
+// the oldest (#1051, never served): the read is partial and must say so, not report $100 as the cheapest. 1050: all read.
+const CAP = Array.from({ length: 1051 }, (_, i) => offer(`Gadget ${i}`, `g-${i}`, i === 1050 ? 1 : 100 + (i % 7), 'new'));
+const SETS = { 'desk lamp': LAMPS, 'phone x': PHONES, widget: MANY, gadget: CAP, 'gadget full': CAP.slice(0, 1050).map((o) => ({ ...o, title: `${o.title} full` })),
+    'euro lamp': [offer('Euro lamp', 'e-1', 50, 'new', { currency: 'EUR' })] };
 
 (async () => {
     const fake = http.createServer((req, res) => {
@@ -53,7 +57,7 @@ const SETS = { 'desk lamp': LAMPS, 'phone x': PHONES, widget: MANY, 'euro lamp':
         const q = u.searchParams.get('q');
         if (q === 'boom') { res.writeHead(500, { 'content-type': 'application/json' }); return res.end('{}'); }
         const all = SETS[q] || [];
-        const from = Number(u.searchParams.get('offset')) || 0, per = Number(u.searchParams.get('limit')) || 20;
+        const from = Math.min(1000, Number(u.searchParams.get('offset')) || 0), per = Number(u.searchParams.get('limit')) || 20;
         const send = () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ q, total: all.length, offers: all.slice(from, from + per) })); };
         if (q === 'slow') return setTimeout(send, 800);
         return send();
@@ -116,6 +120,30 @@ const SETS = { 'desk lamp': LAMPS, 'phone x': PHONES, widget: MANY, 'euro lamp':
         // Every matching offer counts, not the first 50: the cheapest is the 60th.
         r = await get('/compare?q=widget');
         assert.match(card(r.text, 'Buy new').html, /<p class="mk-cmp-cost">From \$1\.00<\/p>[\s\S]*60 offers seen, up to \$158\.00\./);
+
+        // beyond-offset-cap: 1051 matching, 1050 readable. Partial, said so on the page and on each card; never "None seen".
+        const capped = await deals.search('gadget', { all: true });
+        assert.strictEqual(capped.ok, true);
+        assert.deepStrictEqual(capped.coverage, { complete: false, read: 1050, total: 1051 });
+        assert.strictEqual(capped.results.length, 1050);
+        r = await get('/compare?q=gadget');
+        assert.match(r.text, /<p class="mk-note mk-cmp-partial" role="status">OpenVibe Deals has 1,051 offers for these words; Markets could read only the newest 1,050 of them \(Deals' limit\)\. The lowest costs below are among those, not all 1,051\.<\/p>/);
+        const capNew = card(r.text, 'Buy new');
+        assert.strictEqual(capNew.state, 'seen');
+        assert.match(capNew.html, /From \$100\.00<\/p>[\s\S]*<li>Only the newest 1,050 of 1,051 offers were read; the rest were not, and one of them may cost less\.<\/li><li>1050 offers seen/);
+        const capUsed = card(r.text, 'Buy used or refurbished');
+        assert.strictEqual(capUsed.state, 'none');
+        assert.match(capUsed.html, /None seen in the offers read<\/p>[\s\S]*Only the newest 1,050 of 1,051/);
+        assert.doesNotMatch(r.text, /None seen<\/p>/, 'none of 1,050 read is not none of 1,051');
+        assert.match(r.text, /Counted: of the newest 1,050 offers read, those whose title has all your words/);
+        // Exactly 1050: every one read, nothing labeled partial.
+        const full = await deals.search('gadget full', { all: true });
+        assert.deepStrictEqual(full.coverage, { complete: true, read: 1050, total: 1050 });
+        r = await get('/compare?q=gadget%20full');
+        assert.doesNotMatch(r.text, /mk-cmp-partial|newest 1,050|offers read/);
+        assert.match(card(r.text, 'Buy new').html, /1050 offers seen/);
+        // The search API's shape is unchanged: coverage belongs to the compare read only.
+        assert.strictEqual((await deals.search('gadget', { limit: 24 })).coverage, undefined);
 
         // The repair quote: posted, shown, not kept, never put in a link.
         r = await get('/compare', post('desk lamp', '$1,200.50'));

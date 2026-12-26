@@ -4,7 +4,9 @@
  * the words, new beside used or refurbished, and the person's own repair quote, each with where its cost came from and
  * how sure it is. It only shows: it buys, sells, lists and lends nothing, and keeps nothing (the quote is not stored).
  *
- *   compare(deals, q, { repair, repairCurrency, now }) → { ok, error, currency, left: { words, condition, gone, price, currency }, options: [new, used, repair] }
+ *   compare(deals, q, { repair, repairCurrency, now }) → { ok, error, currency, left: { words, condition, gone, price, currency }, partial, options: [new, used, repair] }
+ *     partial: null when every matching offer was read, else { read, total } (Deals' offset cap stopped the read): then
+ *     each new/used option is over the newest `read` only and carries partial: true, so its cheapest is not "the" cheapest
  *     deals: server/deals.js's search({ all: true }) answer; repair: parseQuote()'s amount or null; repairCurrency: the
  *     currency the quote was asked in (the form's), or null when the page named none
  *     an option: { kind, state: 'seen' | 'none' | 'unknown' | 'yours', … } — 'unknown' when Deals failed, never 'none'
@@ -48,11 +50,14 @@ function option(kind, list) {
 
 function compare(deals, q, { repair = null, repairCurrency = null, now = Date.now() } = {}) {
     const left = { words: 0, condition: 0, gone: 0, price: 0, currency: 0 };
+    let partial = null;
     const repairOption = { kind: 'repair', state: repair != null ? 'yours' : 'none', amount: repair, currency: currencyOf(repairCurrency) };
     if (!deals || !deals.ok) {
         const error = (deals && deals.error) || 'Deals could not be searched just now.';
-        return { ok: false, error, currency: null, left, options: [{ kind: 'new', state: 'unknown' }, { kind: 'used', state: 'unknown' }, repairOption] };
+        return { ok: false, error, currency: null, left, partial, options: [{ kind: 'new', state: 'unknown' }, { kind: 'used', state: 'unknown' }, repairOption] };
     }
+    const cov = deals.coverage;
+    if (cov && cov.complete === false) partial = { read: Number(cov.read) || 0, total: Number(cov.total) || 0 };
     const kept = [];
     for (const r of deals.results) {
         if (!titleHasAll(r.title, q)) left.words += 1;
@@ -67,9 +72,10 @@ function compare(deals, q, { repair = null, repairCurrency = null, now = Date.no
     const currency = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || (b === 'USD') - (a === 'USD') || a.localeCompare(b))[0] || null;
     const same = kept.filter((r) => r.currency === currency);
     left.currency = kept.length - same.length;
+    const bought = ['new', 'used'].map((kind) => option(kind, same.filter((r) => KIND[r.condition] === kind)));
     return {
-        ok: true, error: null, currency, left,
-        options: [option('new', same.filter((r) => KIND[r.condition] === 'new')), option('used', same.filter((r) => KIND[r.condition] === 'used')), repairOption],
+        ok: true, error: null, currency, left, partial,
+        options: [...bought.map((o) => (partial ? { ...o, partial: true } : o)), repairOption],
     };
 }
 

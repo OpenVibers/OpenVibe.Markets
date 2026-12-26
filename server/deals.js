@@ -4,10 +4,14 @@
  * catalogue"). GET {DEALS_URL}/api/v1/search (Deals #380): every offer with its latest observation, a price only "as of"
  * its time. Deals down or slow is said plainly; the marketplaces' links still work.
  *
- *   createDeals({ baseUrl, fetchImpl, timeoutMs }) → { search(q, { limit, all }) → { ok, total, results, error? } }
+ *   createDeals({ baseUrl, fetchImpl, timeoutMs }) → { search(q, { limit, all }) → { ok, total, results, error?, coverage? } }
+ *   coverage (all only): { complete, read, total } — complete false when Deals' offset cap stopped the read before its
+ *   total: the offers past `read` were never seen, so nothing computed over `results` is over all of them.
  *   results: [{ title, url, store, price, currency, observed_at, source, image }]
  */
 const take = (v) => (v == null ? null : v);
+// Deals clamps ?offset= to 1000 (its http/api.js), so the last page it can serve starts there: 1050 offers at most.
+const MAX_OFFSET = 1000;
 
 /** Fold case, accents and punctuation so a title and the query's words compare in one readable form. */
 const fold = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -80,7 +84,7 @@ function createDeals({ baseUrl, fetchImpl = globalThis.fetch, timeoutMs = 5000 }
         const offers = [];
         const seenUrls = new Set();
         const signal = AbortSignal.timeout(timeoutMs);
-        let total = 0;
+        let total = 0, read = 0, complete = false;
         try {
             for (let offset = 0; ; offset += perPage) {
                 const page = `${base}/api/v1/search?q=${encodeURIComponent(q)}&limit=${perPage}${offset ? `&offset=${offset}` : ''}`;
@@ -91,15 +95,19 @@ function createDeals({ baseUrl, fetchImpl = globalThis.fetch, timeoutMs = 5000 }
                 if (!res.ok || !body || !Array.isArray(body.offers)) return { ok: false, total: 0, results: [], error: `Deals answered ${res.status}.` };
                 if (!offset) total = Number(body.total) || body.offers.length;
                 else if (Number(body.total)) total = Number(body.total);
+                read += body.offers.length;
                 for (const offer of body.offers) {
                     const result = resultOf(offer);
                     if (!result.title || !/^https:\/\//.test(result.url) || seenUrls.has(result.url)) continue;
                     seenUrls.add(result.url);
                     offers.push(result);
                 }
-                if (body.offers.length < perPage || offset + perPage >= total || offset >= 1000) break;
+                if (body.offers.length < perPage || offset + perPage >= total) { complete = true; break; }
+                // At the cap with more said to remain: stop, and say the read is partial rather than pass it off as all.
+                if (offset >= MAX_OFFSET) break;
             }
-            return { ok: true, total, results: all ? rank(offers, q) : rank(offers, q).slice(0, pageLimit) };
+            if (!all) return { ok: true, total, results: rank(offers, q).slice(0, pageLimit) };
+            return { ok: true, total, results: rank(offers, q), coverage: { complete, read, total: Math.max(total, read) } };
         } catch (err) {
             return { ok: false, total: 0, results: [], error: err && err.name === 'TimeoutError' ? 'Deals did not answer in time.' : 'Deals could not be reached.' };
         }
