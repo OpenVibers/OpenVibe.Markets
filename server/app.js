@@ -57,13 +57,23 @@ function createApp({ deals, vision = null, auth = null, now = () => Date.now(), 
     const agentDescriptor = require('./agent-descriptor');
     const agentLayer = express();
     require('openvibe-shared/agent-layer').mount(agentLayer, { descriptor: agentDescriptor });
+    // Search results say noindex, and since openvibe-shared 4.556.0 the layer makes no copy of such a page from the page itself:
+    // their twins come from render(), the same views as the HTML routes, and keep noindex. Only a search twin reaches this one.
+    const resultsLayer = express();
+    require('openvibe-shared/agent-layer').mount(resultsLayer, { descriptor: agentDescriptor, render: (p, { query }) => resultsTwin(p, query) });
     const agentDiscoveryPaths = new Set(['/.well-known/agent.json', '/.well-known/mcp.json', '/.well-known/mcp']);
     app.use((req, res, next) => {
         const twin = req.path.endsWith('.md') || req.query.format === 'markdown' || String(req.headers.accept || '').includes('text/markdown');
         if (!agentDiscoveryPaths.has(req.path) && !twin) return next();
         // Search results stay noindex on every representation, with the same case-insensitive, optional-trailing-slash
         // route matching as Express's /search route and its .md twin (/search/, /Search, /search.md).
-        if (/^\/(?:search|compare)(?:\/|\.md)?$/i.test(req.path) || /^\/(?:search|compare)\/\.md$/i.test(req.path)) res.set('X-Robots-Tag', 'noindex, follow');
+        if (/^\/(?:search|compare)(?:\/|\.md)?$/i.test(req.path) || /^\/(?:search|compare)\/\.md$/i.test(req.path)) {
+            res.set('X-Robots-Tag', 'noindex, follow');
+            // A reader who prefers HTML (Accept naming Markdown below it) still gets the HTML route.
+            const named = req.path.endsWith('.md') || req.query.format === 'markdown';
+            const read = req.method === 'GET' || req.method === 'HEAD';
+            if (named || (read && req.accepts(['html', 'text/markdown']) === 'text/markdown')) return resultsLayer(req, res, next);
+        }
         return agentLayer(req, res, next);
     });
     // Every page crawlable, by every bot, AI included (the owner, 2026-11-21: "Everything should be just crawlable"); a search
@@ -135,6 +145,28 @@ curl -fsS -H "Accept: text/markdown" "${SITE}/" | head -20
         const [found] = await Promise.all([deals.search(q, { limit: 24 })]);
         return { deals: found, elsewhere: linksFor(q) };
     }
+    const resultsHtml = async (q, fromPhoto) => {
+        const out = await find(q);
+        return v.results({ q, deals: out.deals, links: out.elsewhere, now: now(), fromPhoto, compare: comparePilot });
+    };
+    // The page a search twin is made from (the layer's render): a path the HTML routes answer, with words to search; else none.
+    async function resultsTwin(p, query) {
+        const q = clean(query.get('q'));
+        if (!q) return null;
+        if (/^\/search\/?$/i.test(p)) return { html: await resultsHtml(q, query.get('from') === 'photo') };
+        if (comparePilot && /^\/compare\/?$/i.test(p)) return { html: (await compareHtml(q, '')).html };
+        return null;
+    }
+    // quoteCurrency: the currency the form asked the quote in (its hidden `cur`), so a quote typed "in EUR" stays in
+    // EUR even when Deals fails or answers in another currency on the post; null when the form named none.
+    async function compareHtml(q, quote, quoteCurrency = null) {
+        const parsed = parseQuote(quote);
+        // Every matching offer, not the first 50 ranked: the cheapest may be past them.
+        const found = await deals.search(q, { all: true });
+        const t = now();
+        const cmp = compare(found, q, { repair: parsed.amount, repairCurrency: quoteCurrency, now: t });
+        return { ok: parsed.ok, html: v.comparePage({ q, cmp, now: t, quoteError: !parsed.ok, quote: parsed.ok ? '' : String(quote).slice(0, 12), quoteCurrency: currencyOf(quoteCurrency) }) };
+    }
     const handle = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 
     app.get('/', handle(async (req, res) => {
@@ -145,22 +177,15 @@ curl -fsS -H "Accept: text/markdown" "${SITE}/" | head -20
     app.get('/search', handle(async (req, res) => {
         const q = clean(req.query.q);
         if (!q) return res.redirect(302, '/');
-        const out = await find(q);
-        res.set({ 'Cache-Control': 'public, max-age=60', Vary: 'Accept', 'X-Robots-Tag': 'noindex, follow' }).send(v.results({ q, deals: out.deals, links: out.elsewhere, now: now(), fromPhoto: req.query.from === 'photo', compare: comparePilot }));
+        const html = await resultsHtml(q, req.query.from === 'photo');
+        res.set({ 'Cache-Control': 'public, max-age=60', Vary: 'Accept', 'X-Robots-Tag': 'noindex, follow' }).send(html);
     }));
     // New, used or repair (plan card 102): a pilot, off unless MARKETS_COMPARE=1. GET shows what Deals has seen; POST adds
     // the person's repair quote, which is only rendered back (no-store, never in a URL, a log or a store).
     if (comparePilot) {
-        // quoteCurrency: the currency the form asked the quote in (its hidden `cur`), so a quote typed "in EUR" stays in
-        // EUR even when Deals fails or answers in another currency on the post; null when the form named none.
         const showCompare = async (req, res, q, quote, quoteCurrency = null) => {
-            const parsed = parseQuote(quote);
-            // Every matching offer, not the first 50 ranked: the cheapest may be past them.
-            const found = await deals.search(q, { all: true });
-            const t = now();
-            const cmp = compare(found, q, { repair: parsed.amount, repairCurrency: quoteCurrency, now: t });
-            res.set({ 'X-Robots-Tag': 'noindex, follow', Vary: 'Accept' }).status(parsed.ok ? 200 : 422)
-                .send(v.comparePage({ q, cmp, now: t, quoteError: !parsed.ok, quote: parsed.ok ? '' : String(quote).slice(0, 12), quoteCurrency: currencyOf(quoteCurrency) }));
+            const shown = await compareHtml(q, quote, quoteCurrency);
+            res.set({ 'X-Robots-Tag': 'noindex, follow', Vary: 'Accept' }).status(shown.ok ? 200 : 422).send(shown.html);
         };
         app.get('/compare', handle(async (req, res) => {
             const q = clean(req.query.q);

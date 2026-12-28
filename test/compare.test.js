@@ -109,6 +109,18 @@ const SETS = { 'desk lamp': LAMPS, 'phone x': PHONES, widget: MANY, gadget: CAP,
         assert.doesNotMatch(r.text, /openvibe\.finance|checkout|add to cart|buy now|apply|loan/i);
         assert.deepStrictEqual([...r.text.matchAll(/<form [^>]*action="([^"]+)"/g)].map((m) => m[1]).filter((a) => a !== '/search'), ['/compare']);
         assert.match(r.text, /<form class="mk-cmp-quote" method="post" action="\/compare"><input type="hidden" name="q" value="desk lamp"><input type="hidden" name="cur" value="USD">/);
+        // Its Markdown twin, by name and by Accept, says what the page says and keeps noindex (openvibe-shared 4.556.0 makes
+        // no copy of a noindex page from the page itself, so the twin is rendered).
+        for (const [path, headers] of [['/compare.md?q=desk%20lamp', {}], ['/compare?q=desk%20lamp', { accept: 'text/markdown' }]]) {
+            const md = await get(path, { headers });
+            assert.strictEqual(md.status, 200, path);
+            assert.match(md.headers.get('content-type') || '', /^text\/markdown/, path);
+            assert.strictEqual(md.headers.get('x-robots-tag'), 'noindex, follow', `${path} keeps noindex`);
+            assert.match(md.text, /Buy used or refurbished/, `${path} has the cards`);
+        }
+        const preferHtml = await get('/compare?q=desk%20lamp', { headers: { accept: 'text/html, text/markdown;q=0.5' } });
+        assert.match(preferHtml.headers.get('content-type') || '', /^text\/html/, 'a reader who prefers HTML gets the page');
+        assert.match(preferHtml.headers.get('cache-control') || '', /max-age=60/, 'from the route itself');
 
         // Sold out, out of stock, discontinued, not active or past its end: never "the cheapest", and counted as left out.
         r = await get('/compare?q=phone%20x');
